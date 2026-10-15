@@ -61,6 +61,34 @@ With response:
 9. Put in rules that span two or more documents.
 10. Publish both as a zip download and to this github repo: [https://github.com/jaysbryant/quantic_engineering_project_Nov_2026](https://github.com/jaysbryant/quantic_engineering_project_Nov_2026) prompt me to log in with my account.
 
+    #### WEB App prompt
+    I need to start building the web application for the project using FastAPI that will interface with the rest of the project.  The server used will be called geddes-hr-tools.  The name of the page will be named "Ask Glenn, your company HR agent"  to provide employee support, answer HR related questions about company policies, access HR records and compliance issues.  Please tell me the steps and what input you need from me to complete this.   Use the information that has been provide for context.
+
+Used 6 tools
+I read the interface spec, tech stack map, both project plans, the corpus guide and the brief. The web app belongs to you (app/ folder). It calls Tanu’s agent, which calls the MCP server, so I can build the page, the API and the tests now and plug in the agent when it ships.
+
+Steps I will take
+
+Scaffold the app/ package: main.py, config.py, models.py, and static/index.html, plus the web dependencies for requirements.txt.
+Define the Pydantic models for the frozen contract. POST /chat takes message, optional employee_id and optional session_id. It returns answer, citations, trace and tools_used, with the trace steps typed as discovery, tool_call, tool_result and decision.
+Write a thin adapter, run_agent(message, employee_id, session_id), that is the only place the web app touches the agent. Until Tanu’s orchestrator is ready, a stub returns a realistic canned PTO trace so the UI and tests work today.
+Build GET /health. It reports app status, MCP connectivity to geddes-hr-tools with the tool count (8 expected), and the index chunk count.
+Build the chat page titled “Ask Glenn, your company HR agent”. It has an employee ID field (GC-####), a message thread, citation cards such as POL-005 §6.3, a collapsible trace panel, and two one-click buttons for the PTO and remote work tasks. It also shows a “waking up” message for Render cold starts and a Confirm button for ticket and email actions. The layout works on a phone and a desktop.
+Add tests: /health returns success, and /chat returns answer, citations and trace. These feed the CI stage Peter and you need.
+Run it locally with uvicorn app.main:app, then check the layout at phone width. After that I can prepare the Render and GitHub Actions steps.
+What I need from you
+
+Server name. The spec gives geddes-hr-tools to the MCP server, which Tanu owns. Do you want that name on the MCP connection only, or also on the web service (for example the Render service name)? My default is MCP only, with the web service named ask-glenn.
+Repo access. I cannot see jaysbryant/quantic_engineering_project_Nov_2026 from here. Should I build the app/ folder as files for you to drop into the repo, or can you attach the current repo as a zip?
+Agent hookup. Do you have Tanu’s orchestrator code or its function signature? If not, I use my stub and the signature above, and you confirm it with her.
+Demo employees and prompts. Which GC-#### IDs from Tanu’s mock data should the two buttons use, and do you want the prompts as written in the brief (“three days of PTO next week” and “work remotely from another state for six weeks”)? My default is the brief’s wording.
+Employee identity. The demo has no login. Should the user type their own GC-#### ID, or choose from a dropdown of sample employees? My default is a typed field with a sample dropdown.
+Glenn’s voice and look. Give me a greeting line and tone (friendly and plain is my default). I will use Geddeslogo.jpg from the project, and I need a brand color if you have one.
+Response shape. The 6 Oct plan lists an escalation field, and the 14 Oct spec lists tools_used. I will follow the spec and add escalation as an optional field only if you want it.
+If you accept my defaults, reply “use defaults” and send the repo (item 2), and I will start building.
+
+use the web service ask-glenn 2. give me the zip file to drop into the repo. 3. use your stud for the agent hookup 4. use the brief's wording 5. Use their GC-#### ID, 6. Friendly and plain is fine for voice. brand color of light green. 7 follow the spec
+
 ### 2.2. Tanushree Panigrahy
 
 ### 2.3 Peter Wong
