@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "description": "Manager links and approval authority. Supports approval-requirement reasoning (e.g. PTO approval, expense tiers). Expense approval limits: Manager <= $2,500; VP <= $10,000; CFO above (POL-006 §4).",
+    "source": "POL-002 §4, POL-006 §4"
+  },
+  "GC-1000": {
+    "manager_id": "GC-1000", "name": "Elena Geddes", "role": "Chief Executive Officer",
+    "title_band": "CEO", "expense_approval_limit_usd": null, "direct_reports": ["GC-1001", "GC-1002"]
+  },
+  "GC-1001": {
+    "manager_id": "GC-1001", "name": "Priya Raman", "role": "Practice Lead, AI Strategy & Governance",
+    "title_band": "Practice Lead", "expense_approval_limit_usd": 2500,
+    "direct_reports": ["GC-1067", "GC-1071", "GC-1088"]
+  },
+  "GC-1002": {
+    "manager_id": "GC-1002", "name": "Marcus Bell", "role": "Engineering Manager, Data & ML",
+    "title_band": "Manager", "expense_approval_limit_usd": 2500,
+    "direct_reports": ["GC-1042", "GC-1055", "GC-2010"]
+  }
+}

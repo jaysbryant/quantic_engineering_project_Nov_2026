@@ -1,0 +1,43 @@
+{
+  "_meta": {
+    "description": "Benefits elections. Employees only; contractors (GC-2###) are not benefits-eligible (POL-016). 401(k) match = 100% of first 4%, immediate vesting (POL-007 §6). Open enrollment Nov 2-16, 2026 (POL-007 §11.1).",
+    "source": "POL-007",
+    "open_enrollment_window": "2026-11-02..2026-11-16"
+  },
+  "GC-1001": {
+    "employee_id": "GC-1001", "medical_plan": "PPO", "dental": true, "vision": true,
+    "hsa_enrolled": false, "coverage_tier": "family", "retirement_401k_pct": 8,
+    "enrollment_status": "active", "benefits_eligible": true
+  },
+  "GC-1002": {
+    "employee_id": "GC-1002", "medical_plan": "HDHP", "dental": true, "vision": true,
+    "hsa_enrolled": true, "coverage_tier": "individual", "retirement_401k_pct": 5,
+    "enrollment_status": "active", "benefits_eligible": true
+  },
+  "GC-1042": {
+    "employee_id": "GC-1042", "medical_plan": "HDHP", "dental": true, "vision": true,
+    "hsa_enrolled": true, "coverage_tier": "individual", "retirement_401k_pct": 6,
+    "enrollment_status": "active", "benefits_eligible": true
+  },
+  "GC-1055": {
+    "employee_id": "GC-1055", "medical_plan": "PPO", "dental": true, "vision": true,
+    "hsa_enrolled": false, "coverage_tier": "family", "retirement_401k_pct": 8,
+    "enrollment_status": "active", "benefits_eligible": true
+  },
+  "GC-1067": {
+    "employee_id": "GC-1067", "medical_plan": null, "dental": false, "vision": false,
+    "hsa_enrolled": false, "coverage_tier": null, "retirement_401k_pct": 0,
+    "enrollment_status": "pending_new_hire_election", "benefits_eligible": true,
+    "note": "New hire must elect within 30 days of hire."
+  },
+  "GC-1071": {
+    "employee_id": "GC-1071", "medical_plan": "HDHP", "dental": true, "vision": false,
+    "hsa_enrolled": true, "coverage_tier": "individual", "retirement_401k_pct": 4,
+    "enrollment_status": "active", "benefits_eligible": true
+  },
+  "GC-1088": {
+    "employee_id": "GC-1088", "medical_plan": "PPO", "dental": true, "vision": true,
+    "hsa_enrolled": false, "coverage_tier": "family", "retirement_401k_pct": 10,
+    "enrollment_status": "active", "benefits_eligible": true
+  }
+}

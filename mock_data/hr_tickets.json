@@ -1,0 +1,18 @@
+{
+  "_meta": {
+    "description": "Seed store for mock HR cases (HR Help Desk, POL-017). create_mock_hr_ticket appends here at runtime (in-memory; not persisted, to keep the deployed service stateless). Pre-seeded with one example.",
+    "source": "POL-017",
+    "ticket_id_prefix": "HR"
+  },
+  "tickets": [
+    {
+      "ticket_id": "HR-1000",
+      "employee_id": "GC-1088",
+      "category": "benefits_question",
+      "summary": "Question about adding a dependent during open enrollment",
+      "status": "open",
+      "priority": "normal",
+      "created_at": "2026-10-02T15:20:00Z"
+    }
+  ]
+}
