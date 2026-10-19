@@ -1,0 +1,72 @@
+{
+  "_meta": {
+    "company": "Geddes and Company",
+    "description": "Synthetic worker records. No real people or data. Employee IDs are GC-#### (W-2 employees) and GC-2### (1099 contractors). Email domain geddesco.example.",
+    "as_of_date": "2026-10-14"
+  },
+  "GC-1001": {
+    "employee_id": "GC-1001", "name": "Priya Raman",
+    "email": "priya.raman@geddesco.example", "worker_type": "employee",
+    "hire_date": "2018-02-01", "tenure_years": 8.7,
+    "home_state": "NM", "office": "Silver City, NM", "remote_status": "hybrid",
+    "manager_id": "GC-1000", "manager_name": "Elena Geddes",
+    "role": "Practice Lead, AI Strategy & Governance", "is_people_manager": true
+  },
+  "GC-1002": {
+    "employee_id": "GC-1002", "name": "Marcus Bell",
+    "email": "marcus.bell@geddesco.example", "worker_type": "employee",
+    "hire_date": "2021-06-15", "tenure_years": 5.3,
+    "home_state": "MA", "office": "Boston, MA", "remote_status": "hybrid",
+    "manager_id": "GC-1000", "manager_name": "Elena Geddes",
+    "role": "Engineering Manager, Data & ML", "is_people_manager": true
+  },
+  "GC-1042": {
+    "employee_id": "GC-1042", "name": "Dana Okafor",
+    "email": "dana.okafor@geddesco.example", "worker_type": "employee",
+    "hire_date": "2022-05-16", "tenure_years": 4.4,
+    "home_state": "NM", "office": "Silver City, NM", "remote_status": "hybrid",
+    "manager_id": "GC-1002", "manager_name": "Marcus Bell",
+    "role": "Machine Learning Engineer", "is_people_manager": false
+  },
+  "GC-1055": {
+    "employee_id": "GC-1055", "name": "Leo Fontaine",
+    "email": "leo.fontaine@geddesco.example", "worker_type": "employee",
+    "hire_date": "2019-03-04", "tenure_years": 7.6,
+    "home_state": "CA", "office": "San Jose, CA", "remote_status": "hybrid",
+    "manager_id": "GC-1002", "manager_name": "Marcus Bell",
+    "role": "Senior Data Engineer", "is_people_manager": false
+  },
+  "GC-1067": {
+    "employee_id": "GC-1067", "name": "Aisha Nkemelu",
+    "email": "aisha.nkemelu@geddesco.example", "worker_type": "employee",
+    "hire_date": "2026-09-28", "tenure_years": 0.04,
+    "home_state": "MA", "office": "Boston, MA", "remote_status": "onsite",
+    "manager_id": "GC-1001", "manager_name": "Priya Raman",
+    "role": "AI Governance Consultant", "is_people_manager": false
+  },
+  "GC-1071": {
+    "employee_id": "GC-1071", "name": "Tomas Weber",
+    "email": "tomas.weber@geddesco.example", "worker_type": "employee",
+    "hire_date": "2023-11-20", "tenure_years": 2.9,
+    "home_state": "NY", "office": "New York, NY", "remote_status": "hybrid",
+    "manager_id": "GC-1001", "manager_name": "Priya Raman",
+    "role": "AI Strategy Consultant", "is_people_manager": false
+  },
+  "GC-1088": {
+    "employee_id": "GC-1088", "name": "Grace Liu",
+    "email": "grace.liu@geddesco.example", "worker_type": "employee",
+    "hire_date": "2017-07-10", "tenure_years": 9.3,
+    "home_state": "TX", "office": "Remote", "remote_status": "remote",
+    "manager_id": "GC-1001", "manager_name": "Priya Raman",
+    "role": "AI Change Management Lead", "is_people_manager": false
+  },
+  "GC-2010": {
+    "employee_id": "GC-2010", "name": "Ravi Shankar",
+    "email": "ravi.shankar@vendorportal.example", "worker_type": "contractor",
+    "hire_date": "2026-06-01", "tenure_years": 0.4,
+    "home_state": "AZ", "office": "Remote", "remote_status": "remote",
+    "manager_id": "GC-1002", "manager_name": "Marcus Bell",
+    "role": "Applied GenAI Contractor (1099)", "is_people_manager": false,
+    "sow_id": "SOW-2026-114"
+  }
+}

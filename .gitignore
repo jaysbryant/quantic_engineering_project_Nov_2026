@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+*.env
+!.env.example
+
+# Vector store / build artifacts
+.chroma/
+chroma_db/
+*.sqlite3
+.cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Model cache
+.hf_cache/

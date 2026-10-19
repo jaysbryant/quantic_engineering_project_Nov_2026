@@ -1,0 +1,53 @@
+{
+  "_meta": {
+    "description": "PTO balances in HOURS (Geddes accrues hourly over 24 pay periods). Annual accrual by tenure: <3y=120h, 3-5y=160h, 6+y=200h. Cap=1.5x annual (180/240/300). Carryover=40h (CA keeps all up to cap). Negative PTO allowed to -16h with manager approval. New hires may not use PTO until 30 calendar days after hire (POL-002 §3.3). Contractors (GC-2###) are not eligible and are omitted.",
+    "source": "POL-002 §3.1, §3.2, §3.4, §5, §8.1",
+    "as_of_date": "2026-10-01"
+  },
+  "GC-1001": {
+    "employee_id": "GC-1001", "annual_accrual_hours": 200, "accrual_cap_hours": 300,
+    "accrued_hours": 170.0, "used_hours": 60.0, "available_hours": 110.0,
+    "carryover_hours": 40.0, "negative_allowed_hours": -16, "sick_leave_hours": 64,
+    "pto_use_eligible": true, "as_of_date": "2026-10-01"
+  },
+  "GC-1002": {
+    "employee_id": "GC-1002", "annual_accrual_hours": 160, "accrual_cap_hours": 240,
+    "accrued_hours": 130.0, "used_hours": 70.0, "available_hours": 60.0,
+    "carryover_hours": 24.0, "negative_allowed_hours": -16, "sick_leave_hours": 64,
+    "pto_use_eligible": true, "as_of_date": "2026-10-01"
+  },
+  "GC-1042": {
+    "employee_id": "GC-1042", "annual_accrual_hours": 160, "accrual_cap_hours": 240,
+    "accrued_hours": 120.0, "used_hours": 58.0, "available_hours": 62.0,
+    "carryover_hours": 16.0, "negative_allowed_hours": -16, "sick_leave_hours": 64,
+    "pto_use_eligible": true, "as_of_date": "2026-10-01"
+  },
+  "GC-1055": {
+    "employee_id": "GC-1055", "annual_accrual_hours": 200, "accrual_cap_hours": 300,
+    "accrued_hours": 165.0, "used_hours": 40.0, "available_hours": 125.0,
+    "carryover_hours": 40.0, "negative_allowed_hours": -16, "sick_leave_hours": 64,
+    "pto_use_eligible": true, "note": "California: carryover not capped at 40h.",
+    "as_of_date": "2026-10-01"
+  },
+  "GC-1067": {
+    "employee_id": "GC-1067", "annual_accrual_hours": 120, "accrual_cap_hours": 180,
+    "accrued_hours": 5.0, "used_hours": 0.0, "available_hours": 5.0,
+    "carryover_hours": 0.0, "negative_allowed_hours": -16, "sick_leave_hours": 16,
+    "pto_use_eligible": false,
+    "pto_use_eligible_date": "2026-10-28",
+    "note": "New hire (2026-09-28): may not use PTO until 30 calendar days after hire.",
+    "as_of_date": "2026-10-01"
+  },
+  "GC-1071": {
+    "employee_id": "GC-1071", "annual_accrual_hours": 120, "accrual_cap_hours": 180,
+    "accrued_hours": 95.0, "used_hours": 30.0, "available_hours": 65.0,
+    "carryover_hours": 8.0, "negative_allowed_hours": -16, "sick_leave_hours": 64,
+    "pto_use_eligible": true, "as_of_date": "2026-10-01"
+  },
+  "GC-1088": {
+    "employee_id": "GC-1088", "annual_accrual_hours": 200, "accrual_cap_hours": 300,
+    "accrued_hours": 170.0, "used_hours": 150.0, "available_hours": 20.0,
+    "carryover_hours": 40.0, "negative_allowed_hours": -16, "sick_leave_hours": 64,
+    "pto_use_eligible": true, "as_of_date": "2026-10-01"
+  }
+}

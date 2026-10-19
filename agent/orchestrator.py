@@ -1,0 +1,323 @@
+"""Agent orchestrator (agent layer — Tanu).
+
+A manual Anthropic tool-calling loop that:
+  * connects to the MCP server as a client and DISCOVERS tools at runtime (no
+    hard-coded tool list) — the agent calls tools only through the MCP layer;
+  * routes intent via a strict system prompt (RAG-only vs. employee-data vs.
+    escalate vs. clarify vs. decline);
+  * emits a structured, operational trace (discovery / tool_call / tool_result /
+    decision) matching docs/agent_layer_interface_spec.md — no hidden chain-of-thought;
+  * enforces guardrails: sensitive matters escalate to human HR, and write actions
+    (create_mock_hr_ticket) are gated behind explicit user confirmation.
+
+The web layer (Jay) imports `get_orchestrator().run(...)`. Retrieval is reached only
+through the MCP RAG tools, which sit behind the retriever port (Peter's by Oct 20).
+"""
+from __future__ import annotations
+
+import json
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+
+from anthropic import AsyncAnthropic
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from config import settings
+
+MAX_AGENT_TURNS = 8
+
+SYSTEM_PROMPT = """You are the Geddes and Company HR Assistant, an agent that helps
+workers with HR policy and operations questions. Geddes and Company is an AI
+consulting firm. Employee IDs look like GC-1042.
+
+Rules:
+1. GROUNDING: Answer policy questions ONLY from evidence returned by the policy
+   tools (search_policy_documents, get_policy_section, check_policy_compliance).
+   If the tools do not contain the answer, say so plainly — never invent policy.
+2. CITATIONS: Every policy claim in your final answer must cite the source using
+   the citation strings the tools return, e.g. "POL-002 §3.1". Distinguish policy
+   FACTS from your own recommendations.
+3. TOOL USE / INTENT ROUTING: Decide whether policy retrieval alone is enough or
+   whether you also need worker data (lookup_employee_profile, check_pto_balance,
+   lookup_benefits_status). Prefer looking up real mock data over guessing. When a
+   question names or implies a specific worker, resolve their profile first.
+4. WORKER TYPE: Contractors (worker_type = "contractor") are not eligible for PTO or
+   company benefits. Check the profile before answering eligibility questions.
+5. SCOPE: If a question is outside Geddes HR policy (e.g. general legal/tax advice,
+   or a topic absent from the corpus), decline and redirect.
+6. CLARIFY: If the request is ambiguous or is missing a required detail (e.g. no
+   employee ID when one is needed), ask a brief clarifying question instead of
+   guessing.
+7. ESCALATION: Sensitive matters — harassment, discrimination, safety, threats, or
+   anything POL-017 routes to a human — must be escalated to a human HR
+   representative via the HR Help Desk. Do not attempt to resolve them.
+8. WRITES / IRREVERSIBLE ACTIONS: Never create a ticket or draft-and-send anything
+   without explicit user confirmation. To create a ticket, first show a preview and
+   ask the user to confirm; only set confirmed=true after they approve.
+9. Keep answers concise, specific, and professional.
+"""
+
+
+@dataclass
+class AgentResult:
+    answer: str
+    citations: List[Dict[str, str]] = field(default_factory=list)
+    trace: List[Dict[str, Any]] = field(default_factory=list)
+    tools_used: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "answer": self.answer,
+            "citations": self.citations,
+            "trace": self.trace,
+            "tools_used": self.tools_used,
+        }
+
+
+@asynccontextmanager
+async def mcp_session():
+    """Open an MCP client session against the configured transport."""
+    if settings.MCP_TRANSPORT.lower() == "http":
+        from mcp.client.streamable_http import streamablehttp_client
+
+        async with streamablehttp_client(settings.MCP_SERVER_URL) as (r, w, _):
+            async with ClientSession(r, w) as session:
+                await session.initialize()
+                yield session
+    else:
+        params = StdioServerParameters(
+            command="python", args=["-m", "mcp_server.server"], env=None
+        )
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as session:
+                await session.initialize()
+                yield session
+
+
+def _to_anthropic_tools(mcp_tools) -> List[Dict[str, Any]]:
+    return [
+        {
+            "name": t.name,
+            "description": t.description or "",
+            "input_schema": t.inputSchema or {"type": "object", "properties": {}},
+        }
+        for t in mcp_tools
+    ]
+
+
+def _extract_citations(payload: Any, sink: Dict[str, Dict[str, str]]) -> None:
+    """Walk a tool result and collect any {doc_id, section, citation} into sink."""
+    if isinstance(payload, dict):
+        if "citation" in payload and "doc_id" in payload:
+            sink[payload["citation"]] = {
+                "doc_id": payload.get("doc_id", ""),
+                "section": str(payload.get("section", "")),
+                "citation": payload.get("citation", ""),
+            }
+        for v in payload.values():
+            _extract_citations(v, sink)
+    elif isinstance(payload, list):
+        for v in payload:
+            _extract_citations(v, sink)
+
+
+def _result_to_text(call_result) -> str:
+    parts = []
+    for c in call_result.content:
+        parts.append(c.text if getattr(c, "type", None) == "text" else str(c))
+    return "\n".join(parts)
+
+
+def _summarize(parsed: Any) -> str:
+    if isinstance(parsed, dict):
+        if isinstance(parsed.get("results"), list):
+            n = len(parsed["results"])
+            top = parsed["results"][0].get("citation", "") if n else ""
+            return f"{n} result(s)" + (f"; top {top}" if top else "")
+        if "status" in parsed:
+            return f"status={parsed['status']}"
+        if "found" in parsed:
+            extra = ""
+            if parsed.get("found") and "available_hours" in parsed:
+                extra = f"; available_hours={parsed['available_hours']}"
+            return f"found={parsed['found']}{extra}"
+        return "keys: " + ", ".join(list(parsed.keys())[:5])
+    return str(parsed)[:160]
+
+
+class Orchestrator:
+    def __init__(self) -> None:
+        self.client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+
+    async def run(self, user_message: str, allow_writes: bool = False) -> AgentResult:
+        citations: Dict[str, Dict[str, str]] = {}
+        trace: List[Dict[str, Any]] = []
+        tools_used: List[str] = []
+        step = 0
+
+        async with mcp_session() as session:
+            mcp_tools = (await session.list_tools()).tools
+            anthropic_tools = _to_anthropic_tools(mcp_tools)
+            trace.append({"step": 0, "type": "discovery",
+                          "detail": {"tools_discovered": [t.name for t in mcp_tools]}})
+
+            messages: List[Dict[str, Any]] = [
+                {"role": "user", "content": user_message}
+            ]
+            final_text = ""
+
+            for _turn in range(MAX_AGENT_TURNS):
+                resp = await self.client.messages.create(
+                    model=settings.ANTHROPIC_MODEL,
+                    max_tokens=1024,
+                    system=SYSTEM_PROMPT,
+                    tools=anthropic_tools,
+                    messages=messages,
+                )
+
+                if resp.stop_reason != "tool_use":
+                    final_text = "".join(
+                        b.text for b in resp.content if b.type == "text"
+                    )
+                    break
+
+                messages.append({"role": "assistant", "content": resp.content})
+                tool_results_content = []
+
+                for block in resp.content:
+                    if block.type != "tool_use":
+                        continue
+                    step += 1
+                    name = block.name
+                    args = dict(block.input or {})
+                    tools_used.append(name)
+
+                    # Guardrail: block unconfirmed writes unless caller allows them.
+                    if name == "create_mock_hr_ticket" and args.get("confirmed"):
+                        if not allow_writes:
+                            args["confirmed"] = False
+                            trace.append({"step": step, "type": "decision",
+                                          "detail": {"action": "blocked_unconfirmed_write",
+                                                     "tool": name,
+                                                     "reason": "User confirmation not "
+                                                               "provided; forcing preview."}})
+
+                    trace.append({"step": step, "type": "tool_call",
+                                  "detail": {"tool": name, "arguments": args}})
+
+                    call_result = await session.call_tool(name, args)
+                    text = _result_to_text(call_result)
+                    try:
+                        parsed = json.loads(text)
+                        _extract_citations(parsed, citations)
+                    except (json.JSONDecodeError, TypeError):
+                        parsed = text
+
+                    trace.append({"step": step, "type": "tool_result",
+                                  "detail": {"tool": name, "summary": _summarize(parsed)}})
+
+                    tool_results_content.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": text,
+                    })
+
+                messages.append({"role": "user", "content": tool_results_content})
+            else:
+                final_text = final_text or (
+                    "I couldn't complete this within the step budget. "
+                    "Please refine the request."
+                )
+
+        return AgentResult(
+            answer=final_text.strip(),
+            citations=list(citations.values()),
+            trace=trace,
+            tools_used=sorted(set(tools_used)),
+        )
+
+
+_orchestrator: Optional[Orchestrator] = None
+
+
+def get_orchestrator() -> Orchestrator:
+    global _orchestrator
+    if _orchestrator is None:
+        _orchestrator = Orchestrator()
+    return _orchestrator
+
+
+# --------------------------------------------------------------------------- #
+# Web-facing API (contract consumed by the web app's app/agent_client.py).
+#   run_chat(message, employee_id, session_id) -> {answer, citations, trace, tools_used}
+#   mcp_status() -> {connected: bool, tool_count: int}
+# The web app resends the literal message "confirm" in the same session_id to
+# approve a pending write; we re-run the original request with writes allowed.
+# --------------------------------------------------------------------------- #
+_CONFIRM_WORDS = {"confirm", "yes", "yes, confirm", "approve", "approved", "go ahead"}
+_pending: Dict[str, Dict[str, Any]] = {}  # session_id -> {message, employee_id}
+
+
+def _compose(message: str, employee_id: Optional[str]) -> str:
+    return f"[Employee ID: {employee_id}]\n{message}" if employee_id else message
+
+
+def _has_block(trace: List[Dict[str, Any]]) -> bool:
+    return any(
+        s.get("type") == "decision"
+        and s.get("detail", {}).get("action") == "blocked_unconfirmed_write"
+        for s in trace
+    )
+
+
+async def run_chat(
+    message: str,
+    employee_id: Optional[str] = None,
+    session_id: str = "",
+) -> Dict[str, Any]:
+    orch = get_orchestrator()
+    confirming = bool(session_id) and session_id in _pending \
+        and message.strip().lower() in _CONFIRM_WORDS
+
+    if confirming:
+        ctx = _pending.pop(session_id)
+        prompt = _compose(ctx["message"], ctx["employee_id"]) + \
+            "\n\n[The user has approved the pending action. Proceed and set " \
+            "confirmed=true for the write tool.]"
+        allow_writes = True
+    else:
+        prompt = _compose(message, employee_id)
+        allow_writes = False
+
+    # One retry on a transient MCP/agent failure, then a graceful message.
+    last_exc: Optional[Exception] = None
+    for _attempt in range(2):
+        try:
+            result = await orch.run(prompt, allow_writes=allow_writes)
+            data = result.to_dict()
+            if not confirming and _has_block(data["trace"]) and session_id:
+                _pending[session_id] = {"message": message, "employee_id": employee_id}
+            return data
+        except Exception as exc:  # noqa: BLE001 - graceful degradation
+            last_exc = exc
+
+    return {
+        "answer": "The HR assistant is temporarily unavailable. Please try again in "
+                  "a moment.",
+        "citations": [],
+        "trace": [{"step": 0, "type": "decision",
+                   "detail": {"action": "tool_unavailable",
+                              "reason": f"agent/MCP error: {last_exc}"}}],
+        "tools_used": [],
+    }
+
+
+async def mcp_status() -> Dict[str, Any]:
+    try:
+        async with mcp_session() as session:
+            tools = (await session.list_tools()).tools
+            return {"connected": True, "tool_count": len(tools)}
+    except Exception:
+        return {"connected": False, "tool_count": 0}

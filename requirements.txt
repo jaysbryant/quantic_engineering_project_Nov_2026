@@ -1,0 +1,18 @@
+# Web app
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-dotenv==1.0.1
+pydantic==2.10.4
+
+# Agent layer — LLM provider is Anthropic (team decision, Oct 17)
+anthropic==0.42.0
+
+# MCP server + client (official SDK)
+mcp==1.2.0
+
+# Tests
+pytest==8.3.4
+httpx==0.28.1
+
+# --- RAG layer (Peter) adds its dependencies below: vector store + embeddings ---
+# e.g. chromadb / fastembed or sentence-transformers, plus PDF/HTML parsers.
