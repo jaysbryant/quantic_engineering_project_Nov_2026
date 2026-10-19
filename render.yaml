@@ -1,0 +1,24 @@
+# Render Blueprint: one free web service for Ask Glenn (app + agent + MCP server in one process).
+# Deploys are triggered by GitHub Actions (.github/workflows/ci.yml) only after the
+# install, import check and pytest steps pass on main, so Render's own auto-deploy is off.
+services:
+  - type: web
+    name: ask-glenn
+    runtime: python
+    plan: free
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Use the live Anthropic agent (agent.orchestrator), not the built-in stub.
+      - key: AGENT_MODE
+        value: real
+      # Secrets: set these in the Render dashboard. They are never committed.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        sync: false
