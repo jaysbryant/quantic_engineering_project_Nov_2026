@@ -154,3 +154,13 @@ def using_stub() -> bool:
 def retrieve(query: str, k: int = 5, doc_filter: Optional[str] = None) -> List[Chunk]:
     fn = _active or _stub_retrieve
     return fn(query, k, doc_filter)
+
+
+# --- Integration: auto-wire the real RAG retriever (Peter's) when rag/ exists ---
+# Falls back to the stub above when the rag package is not yet in the repo.
+try:  # pragma: no cover - import side effect
+    from rag.retrieve import retrieve as _rag_retrieve  # type: ignore
+
+    set_retriever(lambda query, k=5, doc_filter=None: _rag_retrieve(query, k, doc_filter))
+except Exception:
+    pass

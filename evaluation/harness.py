@@ -47,7 +47,7 @@ RESULTS_PATH = EVAL_DIR / "results.json"
 
 ABLATION_K_VALUES = [3, 5, 8]
 PRIMARY_K = 5
-JUDGE_MODEL = "claude-sonnet-4-5"
+JUDGE_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5")
 
 
 # --------------------------------------------------------------------------
