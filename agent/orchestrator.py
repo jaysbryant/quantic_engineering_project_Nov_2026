@@ -16,6 +16,7 @@ through the MCP RAG tools, which sit behind the retriever port (Peter's by Oct 2
 from __future__ import annotations
 
 import json
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -314,10 +315,29 @@ async def run_chat(
     }
 
 
-async def mcp_status() -> Dict[str, Any]:
+# Probing MCP spawns the stdio server subprocess, which is slow on a free-tier
+# CPU (~5-20s). /health can be hit repeatedly, so cache the result briefly: the
+# first probe per window does the real check, the rest are instant. This keeps
+# /health both meaningful (real connectivity) and demo-fast.
+_MCP_STATUS_TTL = 120.0  # seconds
+_mcp_status_cache: Optional[Dict[str, Any]] = None
+_mcp_status_ts: float = 0.0
+
+
+async def mcp_status(force: bool = False) -> Dict[str, Any]:
+    global _mcp_status_cache, _mcp_status_ts
+    now = time.monotonic()
+    if not force and _mcp_status_cache is not None \
+            and (now - _mcp_status_ts) < _MCP_STATUS_TTL:
+        return _mcp_status_cache
+
     try:
         async with mcp_session() as session:
             tools = (await session.list_tools()).tools
-            return {"connected": True, "tool_count": len(tools)}
+            result = {"connected": True, "tool_count": len(tools)}
     except Exception:
-        return {"connected": False, "tool_count": 0}
+        result = {"connected": False, "tool_count": 0}
+
+    _mcp_status_cache = result
+    _mcp_status_ts = now
+    return result
