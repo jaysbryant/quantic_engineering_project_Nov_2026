@@ -15,8 +15,8 @@ through the MCP RAG tools, which sit behind the retriever port (Peter's by Oct 2
 """
 from __future__ import annotations
 
+import asyncio
 import json
-import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -97,6 +97,83 @@ async def mcp_session():
                 yield session
 
 
+class _PersistentMcp:
+    """One long-lived MCP connection shared across requests.
+
+    Spawning the MCP server per request reloads the embedding model each time —
+    slow and memory-heavy on a free instance. Instead we keep a single connection
+    (one subprocess, model loaded once) owned by a dedicated task, so its context
+    managers are entered and exited in the same task (anyio-safe). Request handlers
+    use the session directly; a failed call drops the connection so the next request
+    reconnects.
+    """
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+        self._session: Optional[ClientSession] = None
+        self._owner: Optional[asyncio.Task] = None
+        self._ready: Optional[asyncio.Event] = None
+        self._stop: Optional[asyncio.Event] = None
+        self._error: Optional[BaseException] = None
+
+    async def ensure(self) -> None:
+        if self._session is not None:
+            return
+        async with self._lock:
+            if self._session is not None:
+                return
+            self._ready = asyncio.Event()
+            self._stop = asyncio.Event()
+            self._error = None
+            self._owner = asyncio.create_task(self._serve())
+            await self._ready.wait()
+            if self._error is not None:
+                err, self._error = self._error, None
+                raise err
+
+    async def _serve(self) -> None:
+        try:
+            async with mcp_session() as session:
+                self._session = session
+                assert self._ready is not None
+                self._ready.set()
+                assert self._stop is not None
+                await self._stop.wait()
+        except BaseException as exc:  # noqa: BLE001 - surfaced via ensure()
+            self._error = exc
+        finally:
+            self._session = None
+            if self._ready is not None and not self._ready.is_set():
+                self._ready.set()
+
+    @asynccontextmanager
+    async def acquire(self):
+        await self.ensure()
+        try:
+            yield self._session
+        except BaseException:
+            await self.reset()
+            raise
+
+    async def reset(self) -> None:
+        async with self._lock:
+            if self._stop is not None:
+                self._stop.set()
+            owner, self._owner = self._owner, None
+            self._session = None
+        if owner is not None:
+            try:
+                await asyncio.wait_for(asyncio.shield(owner), timeout=5)
+            except Exception:
+                owner.cancel()
+
+    async def aclose(self) -> None:
+        await self.reset()
+
+
+_conn = _PersistentMcp()
+
+
 def _to_anthropic_tools(mcp_tools) -> List[Dict[str, Any]]:
     return [
         {
@@ -158,7 +235,7 @@ class Orchestrator:
         tools_used: List[str] = []
         step = 0
 
-        async with mcp_session() as session:
+        async with _conn.acquire() as session:
             mcp_tools = (await session.list_tools()).tools
             anthropic_tools = _to_anthropic_tools(mcp_tools)
             trace.append({"step": 0, "type": "discovery",
@@ -315,29 +392,12 @@ async def run_chat(
     }
 
 
-# Probing MCP spawns the stdio server subprocess, which is slow on a free-tier
-# CPU (~5-20s). /health can be hit repeatedly, so cache the result briefly: the
-# first probe per window does the real check, the rest are instant. This keeps
-# /health both meaningful (real connectivity) and demo-fast.
-_MCP_STATUS_TTL = 120.0  # seconds
-_mcp_status_cache: Optional[Dict[str, Any]] = None
-_mcp_status_ts: float = 0.0
-
-
-async def mcp_status(force: bool = False) -> Dict[str, Any]:
-    global _mcp_status_cache, _mcp_status_ts
-    now = time.monotonic()
-    if not force and _mcp_status_cache is not None \
-            and (now - _mcp_status_ts) < _MCP_STATUS_TTL:
-        return _mcp_status_cache
-
+# Uses the shared persistent connection, so after the first connect this is a
+# cheap round-trip (no new subprocess, no model reload) — fast enough for /health.
+async def mcp_status() -> Dict[str, Any]:
     try:
-        async with mcp_session() as session:
+        async with _conn.acquire() as session:
             tools = (await session.list_tools()).tools
-            result = {"connected": True, "tool_count": len(tools)}
+            return {"connected": True, "tool_count": len(tools)}
     except Exception:
-        result = {"connected": False, "tool_count": 0}
-
-    _mcp_status_cache = result
-    _mcp_status_ts = now
-    return result
+        return {"connected": False, "tool_count": 0}
