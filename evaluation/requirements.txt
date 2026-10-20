@@ -1,0 +1,10 @@
+# Evaluation harness dependencies.
+# LLM judge uses the Anthropic API only (model claude-sonnet-4-5), per the
+# team's agreed hard constraint -- never Groq/Ollama/OpenAI.
+anthropic>=0.40.0
+pytest>=8.0.0
+
+# This package also depends on the `rag` package at the repo root being
+# importable (run commands from the repo root, e.g. `python -m
+# evaluation.harness`, or install rag/requirements.txt alongside this).
+-r ../rag/requirements.txt
