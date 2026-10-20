@@ -14,17 +14,15 @@ jobs:
       # Tests run against the built-in stub agent, so CI needs no Anthropic key.
       AGENT_MODE: stub
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Install requirements
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+        run: bash .github/scripts/install_deps.sh
 
       - name: Import check
         run: python -c "import config, app.main, agent.orchestrator, mcp_server.server, mcp_server.tools"
