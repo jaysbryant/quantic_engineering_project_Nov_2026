@@ -2,7 +2,7 @@
 
 | | URL |
 |---|---|
-| App | https://ask-glenn.onrender.com *(placeholder: replace with the URL Render shows after the first deploy)* |
+| App | https://ask-glenn.onrender.com |
 | Health | https://ask-glenn.onrender.com/health |
 
 Service: `ask-glenn`, one free Render web service, defined in `render.yaml`.
