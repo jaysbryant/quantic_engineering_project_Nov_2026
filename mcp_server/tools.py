@@ -45,7 +45,8 @@ def search_policy_documents(query: str, k: int = 5) -> Dict[str, Any]:
                 "doc_id": c.doc_id,
                 "title": c.title,
                 "section": c.section,
-                "snippet": c.snippet or c.text,
+                "text": c.text,  # full chunk, so the agent reasons on complete text
+                "snippet": c.snippet or c.text,  # short preview for display
                 "score": c.score,
                 "citation": c.citation,
             }
@@ -64,8 +65,8 @@ def get_policy_section(doc_id: str, query: str = "") -> Dict[str, Any]:
         "doc_id": doc_id,
         "found": True,
         "sections": [
-            {"section": c.section, "snippet": c.snippet or c.text,
-             "citation": c.citation}
+            {"section": c.section, "text": c.text,
+             "snippet": c.snippet or c.text, "citation": c.citation}
             for c in chunks
         ],
     }
@@ -79,7 +80,7 @@ def check_policy_compliance(topic: str, details: str = "") -> Dict[str, Any]:
     return {
         "topic": topic,
         "evidence": [
-            {"doc_id": c.doc_id, "section": c.section,
+            {"doc_id": c.doc_id, "section": c.section, "text": c.text,
              "snippet": c.snippet or c.text, "citation": c.citation}
             for c in chunks
         ],
