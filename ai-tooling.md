@@ -91,6 +91,23 @@ use the web service ask-glenn 2. give me the zip file to drop into the repo. 3. 
 
 ### 2.2. Tanushree Panigrahy
 
+**Tool:** Claude Code (Anthropic), used as an engineering pair for the agent layer and for cross-team integration.
+
+**My workstream:** mock data, the MCP server and its 8 tools, the agent orchestrator and the two workflows, the safety guardrails, and (as integrator) wiring the three workstreams together.
+
+**How I used it.** I started from the brief and an interface spec I authored to freeze the tool schemas, the retriever contract, and the trace format, then used Claude to build each piece against that contract. I reviewed every output against the plan and the tech-stack before merging. Representative work: generating the Geddes mock datasets aligned to the CORPUS_GUIDE numbers; building the stdio MCP server and the retriever "port" so the agent could be developed and tested before the RAG layer shipped; and building the orchestrator's Anthropic tool-calling loop, trace, confirmation gate, and the `run_chat` / `mcp_status` seam the web app calls.
+
+**What worked well.** Fixing the interface boundaries up front let all three of us build in parallel without colliding; the stub retriever meant the agent worked end-to-end before Peter's index existed; and Claude was fast and consistent at spec-aligned scaffolding.
+
+**What needed human oversight / correction (reviewed and fixed before merge):**
+- Reverted an AI-suggested drift to Groq/Ollama back to the team's agreed Anthropic.
+- Kept the package as `mcp_server/` because a top-level `mcp/` shadows the installed MCP SDK.
+- Replaced a per-request subprocess (which reloaded the embedding model each call and caused free-tier out-of-memory restarts) with one persistent MCP connection.
+- Fixed a tool that passed only a truncated snippet to the model instead of the full policy text.
+- Pinned CPU-only torch so the free-tier build would not pull the multi-GB GPU wheel.
+
+All AI-generated code in my area was reviewed and tested (pytest + CI) before merge, and the design decisions were my own.
+
 ### 2.3 Peter Wong
 
 ## 3. Scope and honesty statement
