@@ -1,0 +1,177 @@
+# Design & Evaluation — Geddes HR Assistant ("Ask Glenn")
+
+This document explains the system design and evaluation. Sections 1–5 (architecture,
+agent, MCP, guardrails, demo tasks) are complete; the **RAG design** and **Evaluation
+results** sections are owned by Peter and the **Deployment / CI** sections by Jay —
+marked as placeholders below for them to fill in their own PRs.
+
+**Live app:** https://ask-glenn.onrender.com · **Health:** `/health`
+
+---
+
+## 1. System architecture
+
+Ask Glenn is a single deployed service that answers Geddes and Company HR policy and
+operations questions. One Render web process runs the web app, the agent, the MCP
+server (as a persistent subprocess over stdio), the policy index, and the mock
+datasets.
+
+```mermaid
+flowchart TD
+    U[Employee - chat page] -->|POST /chat| W[FastAPI web app<br/>/chat, /health]
+    W --> AC[agent_client<br/>the only bridge to the agent]
+    AC --> ORCH[Agent orchestrator<br/>Anthropic tool-calling loop]
+    ORCH <-->|MCP protocol - stdio<br/>one persistent connection| MCP[MCP server<br/>geddes-hr-tools, 8 tools]
+    ORCH --> LLM[Anthropic API<br/>claude-sonnet-5]
+    MCP --> RAGT[RAG tools]
+    MCP --> MOCKT[Mock-data tools]
+    RAGT --> PORT[retriever port] --> IDX[(Chroma index<br/>17 policies, 338 chunks)]
+    MOCKT --> JSON[(mock_data / *.json)]
+    W -->|GET /health| H[status + MCP tool count + index size]
+```
+
+**Provider and component choices**
+
+| Layer | Choice | Why |
+|---|---|---|
+| Agent LLM | Anthropic API, `claude-sonnet-5` | Reliable multi-step tool use. Key read from the environment. |
+| Embeddings | Local `all-MiniLM-L6-v2` (sentence-transformers) | Free, in-process, no embeddings API needed. |
+| Vector store | Chroma, rebuilt from the repo at deploy | Free instances lose local writes on restart. |
+| Web framework | FastAPI | Typed `/chat` and `/health`; works cleanly with the MCP Python SDK. |
+| Agent pattern | Manual tool-calling loop (no framework) | Fewer dependencies and full control of the trace. |
+
+### Free-tier compatibility
+
+The system is designed to run within a free tier: one single service, **no paid
+database**, and a local vector index built from the committed corpus at deploy time.
+Secrets are read from the environment, so no paid managed service is required, and the
+project can be completed without paid hosting. The only component that strains a 512 MB
+free instance is the local embedding model; it can be swapped for a lighter ONNX-based
+model (for example `fastembed`) to fit free-tier memory. For the demo we run on a small
+upgraded instance for faster, more reliable responses, but the architecture itself
+remains free-tier-compatible — the LLM uses an API key (an allowed option) and nothing
+else requires paid infrastructure.
+
+### Performance note (persistent MCP connection)
+
+The orchestrator keeps **one persistent MCP connection** rather than spawning the
+tools server per request. The embedding model therefore loads once (first tool call
+~3 s) and is reused on every subsequent request (~2 ms), which keeps memory flat on a
+free instance and keeps responses fast.
+
+---
+
+## 2. Agent orchestration
+
+The orchestrator interprets intent, decides whether policy retrieval alone is enough
+or whether it also needs employee data, calls tools **only through the MCP layer**, and
+writes a grounded, cited answer.
+
+- **Runtime tool discovery.** Each request lists the tools from the MCP server
+  (`list_tools()`); the tool set is never hard-coded.
+- **Intent routing** via a strict system prompt: answer from policy tools when
+  possible, look up employee data when a specific worker is named, ask a clarifying
+  question when a required detail is missing, decline out-of-scope requests, and
+  escalate sensitive matters to a human.
+- **Web-facing contract** (consumed by `app/agent_client.py`):
+  - `run_chat(message, employee_id, session_id) -> {answer, citations, trace, tools_used}`
+  - `mcp_status() -> {connected, tool_count}`
+- **Cross-turn confirmation.** When the agent proposes a write it returns a preview and
+  a `blocked_unconfirmed_write` decision; the web app resends `"confirm"` in the same
+  `session_id`, and the orchestrator re-runs with writes allowed.
+- **Operational trace (no hidden chain-of-thought).** Every response carries a `trace`
+  of concise steps:
+
+| Step type | Fields | Example |
+|---|---|---|
+| `discovery` | `tools_discovered` | the eight tool names |
+| `tool_call` | `tool`, `arguments` | `check_pto_balance {employee_id: GC-1042}` |
+| `tool_result` | `tool`, `summary` | `found=true; available_hours=62` |
+| `decision` | `action`, `reason` | `escalate` / `clarify` / `blocked_unconfirmed_write` |
+
+---
+
+## 3. MCP server and tool integration
+
+- **Server:** `geddes-hr-tools`, FastMCP from the official MCP Python SDK.
+- **Transport:** stdio — the web app launches the server as a persistent subprocess and
+  speaks MCP over stdin/stdout. A Streamable HTTP transport is also supported
+  (`MCP_TRANSPORT=http`) for a separate-service deployment.
+- **Folder name:** the package is `mcp_server/`, not `mcp/`, because a top-level `mcp/`
+  package shadows the installed `mcp` SDK. (The brief allows "`mcp/` or equivalent.")
+- **Discovery & invocation:** the agent calls `initialize()` then `list_tools()`, and
+  every tool call goes through the MCP client session — no direct function calls.
+
+**The eight tools** (≥1 uses the RAG index, ≥1 uses mock structured data):
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `search_policy_documents` | RAG | Semantic search; cited snippets + full section text |
+| `get_policy_section` | RAG | Relevant section(s) of one policy by `doc_id` |
+| `check_policy_compliance` | RAG | Governing-policy evidence for a topic (evidence only) |
+| `lookup_employee_profile` | mock | Worker profile by `GC-####` id |
+| `check_pto_balance` | mock | PTO balance in hours (tenure-tiered accrual, caps) |
+| `lookup_benefits_status` | mock | Benefits enrolment |
+| `draft_hr_email` | mock | Draft an HR email — never sends |
+| `create_mock_hr_ticket` | mock (write) | Create a mock HR case — confirmation-gated |
+
+**Retriever port.** The three RAG tools call a single `retrieve(query, k, doc_filter)
+-> list[Chunk]` behind a port; the real implementation lives in the RAG layer
+(`rag/retrieve.py`). Each `Chunk` carries `text, doc_id, title, section, snippet, score,
+citation` (formatted `POL-005 §6.3`). The tools pass the full chunk `text` to the model
+for reasoning and keep the short `snippet` for display.
+
+---
+
+## 4. Safety guardrails
+
+| Risk | Control | Where |
+|---|---|---|
+| Irreversible actions | `create_mock_hr_ticket` runs only with `confirmed=true` after explicit user approval; otherwise a preview is forced | MCP tool + orchestrator |
+| Sending on the user's behalf | `draft_hr_email` only ever returns a draft | MCP tool |
+| Unsupported claims | Answers rely on retrieved evidence; thin/missing evidence is stated, never invented | System prompt + RAG tools |
+| Out-of-scope requests | Declined with a short reason; policy facts separated from recommendations | System prompt |
+| Ambiguous / missing detail | One clarifying question (e.g. no `GC-####` id) instead of guessing | System prompt + trace `clarify` |
+| Sensitive workplace issues | Harassment, discrimination, safety → escalate to a human via the HR Help Desk (POL-017) | System prompt + trace `escalate` |
+| Tool / MCP failure | One retry, then a plain "temporarily unavailable" message with a `tool_unavailable` step | Orchestrator |
+| Secret exposure | `ANTHROPIC_API_KEY` read only from the environment; never committed | Config + `.gitignore` |
+
+---
+
+## 5. The two demo tasks and expected tool sequences
+
+**Task 1 — PTO request guidance** (`GC-1042`, Dana Okafor)
+`lookup_employee_profile` → `check_pto_balance` → `search_policy_documents` →
+*(after the user confirms)* `draft_hr_email`.
+Checks the balance, cites the notice-and-approval rule (`POL-002 §4.2`), and offers to
+draft the manager email only after confirmation.
+
+**Task 2 — Remote-work eligibility** (`GC-1071`, Tomas Weber) — also the required
+multi-document question.
+`lookup_employee_profile` → `search_policy_documents` (remote + security + tax) →
+`get_policy_section` (`POL-005`) → `check_policy_compliance` → *(after the user
+confirms)* `create_mock_hr_ticket`.
+Combines remote-work rules (`POL-005 §6.3`) with data security (`POL-010`) across more
+than one policy document.
+
+---
+
+## 6. RAG design  *(Peter — to add)*
+
+> Parsing, heading-aware chunking, embeddings, index build, retrieval k, citation
+> strategy, and RAG guardrails.
+
+## 7. Evaluation results  *(Peter — to add)*
+
+> Groundedness, citation accuracy, tool-selection accuracy, workflow completion,
+> action-safety pass rate, latency p50/p95 (cold vs warm), and the retrieval-k ablation.
+> Gold answers for the two agentic tasks are provided by Tanu (see
+> `evaluation/` additions).
+
+## 8. Deployment  *(Jay — to add)*
+
+> Render service, environment variables, cold-start behavior, health check path.
+
+## 9. CI/CD  *(Jay — to add)*
+
+> GitHub Actions stages (install → import check → pytest) and the deploy-on-pass gate.
