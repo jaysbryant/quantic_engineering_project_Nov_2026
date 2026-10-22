@@ -60,9 +60,9 @@ def _get_client():
 def _get_embedding_model():
     global _embedding_model
     if _embedding_model is None:
-        from sentence_transformers import SentenceTransformer
+        from fastembed import TextEmbedding
 
-        _embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+        _embedding_model = TextEmbedding(model_name=EMBEDDING_MODEL_NAME)
     return _embedding_model
 
 
@@ -136,7 +136,8 @@ def retrieve(query: str, k: int = 5, doc_filter: str | None = None) -> list[Chun
         return []
 
     model = _get_embedding_model()
-    query_embedding = model.encode([query], convert_to_numpy=True).tolist()
+    # fastembed bge models use a query-specific prefix via query_embed().
+    query_embedding = [vec.tolist() for vec in model.query_embed([query])]
 
     where = {"doc_id": doc_filter} if doc_filter else None
 

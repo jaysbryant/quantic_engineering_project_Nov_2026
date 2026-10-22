@@ -29,7 +29,7 @@ COLLECTION_NAME: str = "geddes_policy_corpus"
 # Local, free embedding model (sentence-transformers). Anthropic has no
 # embeddings API, so embeddings are produced locally per the team's
 # agreed hard constraint.
-EMBEDDING_MODEL_NAME: str = "all-MiniLM-L6-v2"
+EMBEDDING_MODEL_NAME: str = "BAAI/bge-small-en-v1.5"
 
 # Fixed seed for any ordering/sampling/hashing that needs determinism,
 # so ingestion is reproducible given the same source files.
