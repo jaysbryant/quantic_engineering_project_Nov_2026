@@ -1,16 +1,10 @@
 # RAG layer dependencies (local embeddings + ChromaDB vector store).
-# Anthropic is NOT used here -- embeddings use a local, free model per
-# the team's agreed hard constraint (Anthropic has no embeddings API).
-#
-# torch is pinned to 2.8.0: it is the latest tested release whose
-# nvidia-* CUDA wheels are still gated to platform_machine=="x86_64"
-# (so linux/aarch64 installs stay CPU-only and small, ~95MB). Newer
-# torch releases (observed starting ~2.9+) add CUDA deps for aarch64
-# too, pulling in several GB of unneeded NVIDIA packages on this
-# CPU-only workload. Re-validate before bumping.
-torch==2.8.0
+# Embeddings use fastembed (ONNX runtime, no torch) with BAAI/bge-small-en-v1.5 —
+# a small, free, local model that keeps the deployed service within free-tier
+# memory (~150MB vs ~500MB for torch + sentence-transformers). Anthropic has no
+# embeddings API, so embeddings stay local.
+fastembed>=0.3.0
 chromadb>=0.5.0
-sentence-transformers>=3.0.0
 pyyaml>=6.0
 pypdf>=4.0.0
 pytest>=8.0.0

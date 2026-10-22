@@ -102,7 +102,7 @@ def _make_chunk_id(doc_id: str, index: int) -> str:
 def run_ingest(verbose: bool = True) -> dict:
     """(Re)build the Chroma collection from scratch. Returns a summary dict."""
     import chromadb
-    from sentence_transformers import SentenceTransformer
+    from fastembed import TextEmbedding
 
     chunks = build_chunks()
     doc_ids = sorted({c["doc_id"] for c in chunks})
@@ -128,13 +128,9 @@ def run_ingest(verbose: bool = True) -> dict:
             print("No chunks found -- nothing to ingest. Check POLICY_CORPUS_MD_DIR.")
         return {"doc_count": 0, "chunk_count": 0}
 
-    model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+    model = TextEmbedding(model_name=EMBEDDING_MODEL_NAME)
     texts = [c["text"] for c in chunks]
-    embeddings = model.encode(
-        texts,
-        show_progress_bar=verbose,
-        convert_to_numpy=True,
-    ).tolist()
+    embeddings = [vec.tolist() for vec in model.embed(texts)]
 
     # Chroma metadata values must be str/int/float/bool (no None).
     metadatas = [
