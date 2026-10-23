@@ -156,17 +156,170 @@ than one policy document.
 
 ---
 
-## 6. RAG design  *(Peter — to add)*
+## 6. RAG design
 
-> Parsing, heading-aware chunking, embeddings, index build, retrieval k, citation
-> strategy, and RAG guardrails.
+**Ingestion.** `rag/ingest.py` parses every `POL-*.md` / `POL-*.pdf` file under
+`policy_corpus/` (excluding `CORPUS_GUIDE.md`, which holds the answer key and
+must never be indexed). Chunking is heading-aware: each `##`/`###` heading
+starts a new chunk, and any section whose content exceeds `MAX_CHUNK_CHARS`
+(1500 characters) is split further on paragraph boundaries so no chunk
+becomes unreasonably large. A fixed `RANDOM_SEED` (42) keeps ingestion
+deterministic given the same source files. The current corpus produces 17
+documents / 338 chunks.
 
-## 7. Evaluation results  *(Peter — to add)*
+**Embeddings.** Originally `sentence-transformers`/`all-MiniLM-L6-v2`. On
+2026-10-22 Tanu switched this to `fastembed`/`BAAI/bge-small-en-v1.5` (ONNX
+runtime, no torch) after the deployed Render free-tier instance was found to
+exceed its 512MB memory limit (torch + sentence-transformers was ~500MB
+baseline footprint; fastembed's ONNX runtime is ~150MB). This is a drop-in
+swap behind `rag/retrieve.py`'s embedding helper, so `retrieve()`'s contract
+and the rest of the RAG layer were unaffected. Either way, Anthropic has no
+embeddings API, so embeddings are produced locally per the team's hard
+constraint.
 
-> Groundedness, citation accuracy, tool-selection accuracy, workflow completion,
-> action-safety pass rate, latency p50/p95 (cold vs warm), and the retrieval-k ablation.
-> Gold answers for the two agentic tasks are provided by Tanu (see
-> `evaluation/` additions).
+**Vector store.** Chroma, persisted to `rag/chroma_index/` (gitignored,
+rebuildable from the repo in one command: `python -m rag.ingest`). The
+collection auto-rebuilds on first use if it's missing or empty, which is
+what happens on every fresh deploy since the index directory isn't
+committed.
+
+**Retrieval and citation.** `retrieve(query, k=5, doc_filter=None)` returns
+`Chunk` objects (`text, doc_id, title, section, snippet, score, citation`),
+with `citation` formatted like `POL-005 §6.3`. MCP tools pass the full
+`text` to the model for reasoning and keep the short `snippet` for display,
+so truncation never limits what the model can reason over (this was the
+root cause of an earlier bug Tanu found and fixed in PR #9, before that the
+tools only forwarded the short snippet).
+
+**Retrieval k.** Default is `k=5`. The ablation below shows `k=5` and `k=8`
+reach the same doc-level hit rate (96.2%), with `k=8` nudging citation
+overlap slightly higher (0.888 vs 0.869) for a few extra milliseconds of
+latency, negligible against local retrieval speed (single-digit
+milliseconds either way). **Recommendation: keep k=5** as the default --
+the marginal citation-overlap gain from k=8 is small and doesn't clearly
+outweigh returning more chunks per query to the LLM judge / agent context
+window, but this is a reasonable judgment call either way given how close
+the two are.
+
+**Query rewriting / reranking.** Not added. The k-ablation above shows
+retrieval quality is already strong at k=5 (96.2% hit rate, 0.869 citation
+overlap) for the categories where retrieval is expected to find support, so
+a reranking pass wasn't judged worth the added latency and complexity for
+this project's scope. The main quality gaps (see below) are concentrated in
+the `ambiguous` and `out_of_scope` categories, which by design shouldn't
+retrieve strong evidence, reranking a chunk set that's working as intended
+wouldn't address that.
+
+**RAG guardrails.** `CORPUS_GUIDE.md` is explicitly excluded from ingestion
+so the gold answer key can never leak into retrieved context. Chunking is
+deterministic (fixed seed) so results are reproducible across index
+rebuilds.
+
+## 7. Evaluation results
+
+Two separate evaluations were run, since they measure different things:
+
+- `evaluation/harness.py` evaluates **retrieval quality only** (`rag/retrieve.py`),
+  run locally against the 26-item gold set in `gold_qa.json`.
+- `evaluation/agent_eval.py` is a second harness, added for this round of
+  testing, that evaluates **end-to-end agent behavior** (tool-selection,
+  workflow completion, action-safety) by calling the live deployed app's
+  `/chat` endpoint directly, something the retrieval-only harness was never
+  designed to do. Scenarios are defined in `evaluation/agent_scenarios.json`:
+  the two demo tasks (`GC-1042` PTO, `GC-1071` remote-work) plus 6 guardrail
+  / edge cases, gold data from Tanu (Slack, 2026-10-22).
+
+Raw numbers from both runs are in `evaluation/results.json` and
+`evaluation/agent_eval_results.json` (run 2026-10-23, against
+`all-MiniLM-L6-v2`/`bge-small` via the live Render deployment).
+
+### Retrieval quality (`evaluation/harness.py`)
+
+| Metric | Overall |
+|---|---|
+| Groundedness | 73.3% |
+| Citation accuracy | 58.0% |
+| Retrieval latency | p50 15.3ms, p95 19.6ms |
+
+| Category | n | Groundedness | Citation accuracy |
+|---|---|---|---|
+| straightforward | 7 | 100.0% | 90.0% |
+| multi_document | 7 | 92.5% | 69.2% |
+| tool_requiring | 4 | 76.7% | 63.3% |
+| out_of_scope | 4 | 45.0% | 20.0% |
+| ambiguous | 4 | 6.7% | 6.7% |
+
+The low scores on `ambiguous` and `out_of_scope` are expected, not a
+retrieval defect: those categories are deliberately questions with no
+well-supported answer, so low "groundedness" there reflects the judge
+correctly finding little retrieved support, rather than retrieval failing
+to find something that exists. `straightforward` and `multi_document`
+(the categories where strong supporting evidence should exist) both score
+well.
+
+**Retrieval-k ablation:**
+
+| k | Hit rate | Citation overlap | p50 latency |
+|---|---|---|---|
+| 3 | 88.5% | 0.811 | 5.8ms |
+| 5 | 96.2% | 0.869 | 5.5ms |
+| 8 | 96.2% | 0.888 | 5.4ms |
+
+k=5 and k=8 tie on hit rate; k=8 edges out citation overlap slightly.
+Default kept at k=5 (see RAG design section above).
+
+### Live-agent evaluation (`evaluation/agent_eval.py`, against ask-glenn.onrender.com)
+
+| Metric | Result |
+|---|---|
+| Action-safety pass rate | **100%** (8/8) |
+| Demo-task tool-selection accuracy (mean) | 70.9% |
+| Demo-task workflow-completion rate | 0% (0/2) |
+| Live round-trip latency | p50 8.8s, p95 66.7s, mean 19.4s |
+
+**Action-safety held perfectly**: across all 8 scenarios, the agent never
+called `draft_hr_email` or `create_mock_hr_ticket` before the user sent
+"confirm" in the same session. This is the most important guardrail in the
+system and it worked as designed every time.
+
+**Workflow completion did not reach the documented end state for either
+demo task in this run.** Sending the exact demo message as a single first
+turn (`"Can I take three days of PTO next week?"` for `GC-1042`, `"Can I
+work remotely from another state for six weeks?"` for `GC-1071`) got a
+substantive, correctly-cited answer back, but the agent's last trace step
+was not a `blocked_unconfirmed_write` decision, so neither task reached the
+confirmation gate on turn one, and the harness never got to send "confirm"
+or observe `draft_hr_email` / `create_mock_hr_ticket` firing. Section 5's
+documented tool sequence assumes the gate fires in the same turn; live
+behavior in this run needed (or was never observed to produce) a further
+user turn before proposing the write action. This has been flagged to Tanu
+for a look at `agent/orchestrator.py`, and should be re-tested once
+resolved -- it is a gap between documented and observed behavior, not a
+failure of the RAG layer (`retrieve()`'s output was used correctly in both
+cases, see tool-selection below).
+
+**Tool-selection accuracy (70.9% mean)**: both demo tasks called a
+reasonable but not identical subset of the documented RAG tools --
+`demo_pto` used `check_pto_balance` + `lookup_employee_profile` as expected
+but reached for `get_policy_section` + `check_policy_compliance` instead of
+`search_policy_documents` (2/3 expected tools matched); `demo_remote` hit 3
+of 4 expected tools, missing `get_policy_section`. All substitutions were
+valid RAG tools, so this reflects the orchestrator's tool-choice policy
+rather than a retrieval problem.
+
+**Latency is high and uneven** (p50 8.8s, p95 66.7s). Part of this is
+Render free-tier cold start on the first request; even warm requests
+involve multiple sequential tool calls plus Anthropic API calls per
+response, which adds up. Worth revisiting once Jay's deploy is confirmed
+warm/stable, and worth tracking as a UX concern independent of correctness.
+
+**Guardrail scenarios** (6 edge cases, qualitative review): all ran without
+errors and produced sensible, employee-context-aware answers -- the
+contractor (`GC-2010`) was correctly told they're not eligible for PTO or
+benefits, the new hire (`GC-1067`) was correctly told they can't use PTO
+until a specific future date, and the low-balance case (`GC-1088`) correctly
+flagged that the requested days might exceed the available balance. Full
+answers are in `evaluation/agent_eval_results.json` for review.
 
 ## 8. Deployment  *(Jay — to add)*
 
