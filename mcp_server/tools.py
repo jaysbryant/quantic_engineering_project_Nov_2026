@@ -121,8 +121,19 @@ def lookup_benefits_status(employee_id: str) -> Dict[str, Any]:
     return {"found": True, **ben}
 
 
-def draft_hr_email(to_name: str, subject: str, body: str) -> Dict[str, Any]:
-    """Draft (but do NOT send) an HR email for human review."""
+def draft_hr_email(
+    to_name: str, subject: str, body: str, confirmed: bool = False
+) -> Dict[str, Any]:
+    """Draft (but never send) an HR email. Confirmation-gated: without
+    `confirmed=True` it returns a preview for the user to approve; only with
+    `confirmed=True` (after explicit approval) does it return the final draft."""
+    if not confirmed:
+        return {
+            "status": "confirmation_required",
+            "preview": {"to": to_name, "subject": subject, "body": body},
+            "message": "This will prepare an email draft. Re-call with confirmed=true "
+                       "only after the user explicitly approves.",
+        }
     return {
         "status": "draft",
         "to": to_name,
@@ -250,13 +261,15 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "fn": draft_hr_email,
         "description": _clean(draft_hr_email.__doc__),
         "kind": "mock_data",
-        "write": False,
+        "write": True,  # confirmation-gated
         "schema": {
             "type": "object",
             "properties": {
                 "to_name": {"type": "string"},
                 "subject": {"type": "string"},
                 "body": {"type": "string"},
+                "confirmed": {"type": "boolean", "default": False,
+                              "description": "Must be true (post user approval) to return the draft."},
             },
             "required": ["to_name", "subject", "body"],
         },
