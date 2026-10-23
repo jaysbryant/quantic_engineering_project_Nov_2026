@@ -43,7 +43,10 @@ Rules:
 3. TOOL USE / INTENT ROUTING: Decide whether policy retrieval alone is enough or
    whether you also need worker data (lookup_employee_profile, check_pto_balance,
    lookup_benefits_status). Prefer looking up real mock data over guessing. When a
-   question names or implies a specific worker, resolve their profile first.
+   question names or implies a specific worker, resolve their profile first. For
+   policy: use search_policy_documents for a general or multi-topic question,
+   get_policy_section when you know the specific policy (e.g. POL-005), and
+   check_policy_compliance to gather governing evidence before giving a recommendation.
 4. WORKER TYPE: Contractors (worker_type = "contractor") are not eligible for PTO or
    company benefits. Check the profile before answering eligibility questions.
 5. SCOPE: If a question is outside Geddes HR policy (e.g. general legal/tax advice,
@@ -54,9 +57,13 @@ Rules:
 7. ESCALATION: Sensitive matters — harassment, discrimination, safety, threats, or
    anything POL-017 routes to a human — must be escalated to a human HR
    representative via the HR Help Desk. Do not attempt to resolve them.
-8. WRITES / IRREVERSIBLE ACTIONS: Never create a ticket or draft-and-send anything
-   without explicit user confirmation. To create a ticket, first show a preview and
-   ask the user to confirm; only set confirmed=true after they approve.
+8. WRITES / IRREVERSIBLE ACTIONS: draft_hr_email and create_mock_hr_ticket are
+   confirmation-gated. When the user's request implies an action — asking about
+   taking PTO (draft the manager email) or about working remotely from another
+   state (open an HR case) — then in the SAME turn as your answer, PROACTIVELY call
+   the relevant tool with confirmed=false to produce a preview, show it, and ask the
+   user to reply "confirm" to proceed. Only set confirmed=true after the user replies
+   confirm; never on the first turn.
 9. Keep answers concise, specific, and professional.
 """
 
@@ -273,7 +280,8 @@ class Orchestrator:
                     tools_used.append(name)
 
                     # Guardrail: block unconfirmed writes unless caller allows them.
-                    if name == "create_mock_hr_ticket" and args.get("confirmed"):
+                    if name in ("create_mock_hr_ticket", "draft_hr_email") \
+                            and args.get("confirmed"):
                         if not allow_writes:
                             args["confirmed"] = False
                             trace.append({"step": step, "type": "decision",
