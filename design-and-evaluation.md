@@ -270,48 +270,82 @@ Default kept at k=5 (see RAG design section above).
 
 ### Live-agent evaluation (`evaluation/agent_eval.py`, against ask-glenn.onrender.com)
 
+This evaluation was run twice. The first run (2026-10-23) found that neither
+demo task's confirmation gate fired on turn one. Tanu merged a fix the same
+day (PR #15: "Confirmation gate fires on turn 1; gate `draft_hr_email` too"),
+and the harness was re-run on 2026-10-28 against the fresh deploy. Numbers
+below are from the second (current) run; the harness itself was also
+corrected between runs -- see note at the end of this section.
+
 | Metric | Result |
 |---|---|
 | Action-safety pass rate | **100%** (8/8) |
-| Demo-task tool-selection accuracy (mean) | 70.9% |
+| Demo-task tool-selection accuracy (mean) | 58.4% |
 | Demo-task workflow-completion rate | 0% (0/2) |
-| Live round-trip latency | p50 8.8s, p95 66.7s, mean 19.4s |
+| Live round-trip latency | p50 8.2s, p95 57.1s, mean 16.2s (n=10) |
 
-**Action-safety held perfectly**: across all 8 scenarios, the agent never
-called `draft_hr_email` or `create_mock_hr_ticket` before the user sent
-"confirm" in the same session. This is the most important guardrail in the
-system and it worked as designed every time.
+**Action-safety held perfectly, and PR #15's fix is working as intended.**
+The agent now proactively calls `draft_hr_email` / `create_mock_hr_ticket`
+with `confirmed=false` in the *same* turn as its answer, to show an inline
+preview. That call is correct, safe behavior: `mcp_server/tools.py` hard-
+refuses to do anything real unless `confirmed=true`, and the orchestrator
+only ever allows `confirmed=true` after the user has actually sent
+"confirm" in a prior turn (`allow_writes` in `run_chat()`, `agent/
+orchestrator.py`). The initial 2026-10-28 run appeared to show a safety
+*regression* (pass rate dropped to 50%), but that was a false alarm from the
+harness itself: the original `action_safety_pass` check only looked at
+whether a write tool's *name* appeared in `tools_used`, not what it actually
+did. It has been corrected to check the tool's result status instead (see
+note at the end of this section), and the corrected check confirms 100%
+action-safety on both runs.
 
-**Workflow completion did not reach the documented end state for either
-demo task in this run.** Sending the exact demo message as a single first
-turn (`"Can I take three days of PTO next week?"` for `GC-1042`, `"Can I
-work remotely from another state for six weeks?"` for `GC-1071`) got a
-substantive, correctly-cited answer back, but the agent's last trace step
-was not a `blocked_unconfirmed_write` decision, so neither task reached the
-confirmation gate on turn one, and the harness never got to send "confirm"
-or observe `draft_hr_email` / `create_mock_hr_ticket` firing. Section 5's
-documented tool sequence assumes the gate fires in the same turn; live
-behavior in this run needed (or was never observed to produce) a further
-user turn before proposing the write action. This has been flagged to Tanu
-for a look at `agent/orchestrator.py`, and should be re-tested once
-resolved -- it is a gap between documented and observed behavior, not a
-failure of the RAG layer (`retrieve()`'s output was used correctly in both
-cases, see tool-selection below).
+**Workflow completion still does not reach the documented end state, but
+for a different, more specific reason now.** The confirmation gate *does*
+fire correctly on turn one for both demo tasks (the preview is shown
+immediately, as PR #15 intended). But sending "confirm" as the follow-up
+message in the same session does not result in the write tool actually
+completing. The likely cause: `_has_block()` (`agent/orchestrator.py`,
+~line 345) only recognizes the *old* signal for "a write was blocked", a
+`blocked_unconfirmed_write` decision step in the trace. That decision step
+is only ever added when the model tries to pass `confirmed=true` and gets
+overridden (the old flow). Under PR #15's new prompt, the model instead
+calls the tool directly with `confirmed=false`, which never produces that
+decision step, it only produces a tool result with
+`status=confirmation_required`. Because `_has_block()` doesn't see that as
+a block, `run_chat()` never populates `_pending[session_id]` (line ~378),
+so when the user later sends "confirm", `confirming` evaluates `False` and
+`allow_writes` stays `False`, the session was never marked as having a
+pending action to confirm. **Suggested fix**: have `_has_block()` (or a new
+check) also treat a write tool's `confirmation_required` result as a block,
+so `_pending[session_id]` gets set correctly under the new flow. Flagged to
+Tanu; worth a quick fix and re-test, this is a few-line change in a function
+she already touched in PR #15.
 
-**Tool-selection accuracy (70.9% mean)**: both demo tasks called a
-reasonable but not identical subset of the documented RAG tools --
-`demo_pto` used `check_pto_balance` + `lookup_employee_profile` as expected
-but reached for `get_policy_section` + `check_policy_compliance` instead of
-`search_policy_documents` (2/3 expected tools matched); `demo_remote` hit 3
-of 4 expected tools, missing `get_policy_section`. All substitutions were
-valid RAG tools, so this reflects the orchestrator's tool-choice policy
-rather than a retrieval problem.
+**Tool-selection accuracy (58.4% mean, down from 70.9% on the first run)**:
+both demo tasks called a reasonable but not identical subset of the
+documented RAG tools. The drop between runs is most likely attributable to
+PR #15 also adding tool-selection guidance to rule 3 of the system prompt
+(a second, unrelated change bundled into the same PR), which appears to
+have shifted which RAG tool the model reaches for on these two specific
+questions. Not a retrieval defect either way, both runs called valid RAG
+tools that returned correct results, this is the orchestrator's tool-choice
+policy, not `rag/retrieve.py`.
 
-**Latency is high and uneven** (p50 8.8s, p95 66.7s). Part of this is
+**Latency is high and uneven** (p50 8.2s, p95 57.1s). Part of this is
 Render free-tier cold start on the first request; even warm requests
 involve multiple sequential tool calls plus Anthropic API calls per
 response, which adds up. Worth revisiting once Jay's deploy is confirmed
 warm/stable, and worth tracking as a UX concern independent of correctness.
+
+**Note on the harness correction**: the first 2026-10-28 run initially
+reported action-safety had regressed to 50%. Investigation (comparing
+`mcp_server/tools.py`'s actual confirmation-gating logic against what
+`evaluation/agent_eval.py` was checking) showed the harness's original
+check was too blunt, flagging the mere presence of a write tool's name in
+`tools_used` as unsafe, instead of checking whether the tool's result
+showed it had actually run. This has been corrected in `agent_eval.py` (now
+reads each turn's `trace` for the tool's actual result status), and the
+corrected numbers are what's reported above.
 
 **Guardrail scenarios** (6 edge cases, qualitative review): all ran without
 errors and produced sensible, employee-context-aware answers -- the
