@@ -89,6 +89,50 @@ If you accept my defaults, reply “use defaults” and send the repo (item 2), 
 
 use the web service ask-glenn 2. give me the zip file to drop into the repo. 3. use your stud for the agent hookup 4. use the brief's wording 5. Use their GC-#### ID, 6. Friendly and plain is fine for voice. brand color of light green. 7 follow the spec
 
+
+** Instructions for creating the Render service:
+You're helping on my team's GitHub project:
+https://github.com/jaysbryant/quantic_engineering_project_Nov_2026
+Clone it and work in it with Claude Code.
+
+FIRST, read and follow these exactly — do not change decisions already made:
+- agent_layer_interface_spec.md
+- README.md
+- policy_corpus/CORPUS_GUIDE.md   (do NOT add this file to any index)
+
+RULES YOU MUST NOT BREAK:
+- The LLM provider is the Anthropic API. Never switch to Groq, Ollama, or OpenAI.
+- Single service: packages live at the repo root. The MCP folder is `mcp_server/`
+  (never `mcp/` — it clashes with the SDK).
+- Only create or edit files in MY folders: .github/, render.yaml, deployed.md
+  (plus deploy notes in README.md). Do not modify app/, agent/, mcp_server/,
+  mock_data/, or rag/.
+
+MY TASK (deployment + auto-checks):
+- Add render.yaml for ONE free Render web service that runs:
+      uvicorn app.main:app --host 0.0.0.0 --port $PORT
+  Read ANTHROPIC_API_KEY and ANTHROPIC_MODEL from environment variables.
+  Set AGENT_MODE=real so the live agent is used.
+- Add a GitHub Actions workflow at .github/workflows/ci.yml that runs on every push
+  and pull request and, in order: installs requirements.txt, does an import check,
+  runs `pytest`, and ONLY deploys if every step passes.
+- Write deployed.md with the deployed URL, the health URL, and a short note on
+  Render cold-start behavior (free services sleep after ~15 min).
+
+GIT WORKFLOW (important):
+- Create a new branch: feature/deploy-ci
+- NEVER commit or push to `main`.
+- Run `pytest`; only when the tests pass, push the branch and open a Pull Request to
+  `main` with a short, plain description.
+- Do NOT merge the PR — Tanu reviews and merges everyone's work.
+
+If you can't run git here, just put the files in the right folders and list them for
+me so I can share them with Tanu.
+
+** Instructions for creating demo script:
+based on the requirements for a demo in attached document develop a 10-15 minute script for Jay, Peter and Tanu   before you start ask me any clarifying questions you may have.
+
+
 ### 2.2. Tanushree Panigrahy
 
 **Tool:** Claude Code (Anthropic), used as an engineering pair for the agent layer and for cross-team integration.
