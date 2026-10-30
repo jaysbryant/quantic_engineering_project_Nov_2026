@@ -167,6 +167,22 @@ becomes unreasonably large. A fixed `RANDOM_SEED` (42) keeps ingestion
 deterministic given the same source files. The current corpus produces 17
 documents / 338 chunks.
 
+**Markdown is primary; PDF is a tested fallback, not a second indexed copy
+(P2-4).** The corpus ships every policy as both markdown and PDF (see
+`ai-tooling.md` section 2.1), but `rag/ingest.py` only indexes the PDF
+version of a policy when no markdown counterpart exists
+(`_find_orphan_pdf_doc_ids`), which never happens with the current corpus.
+This is intentional, not an oversight: indexing both would duplicate every
+chunk and skew retrieval scores, and PDF text extraction (`pypdf`) does not
+reliably preserve the paragraph/heading structure markdown does, so
+`chunk_pdf_file` (the fallback chunker) produces coarser, section-less
+chunks that can't support `POL-005 §6.3`-style citations and, as
+`rag/tests/test_pdf_fallback.py` demonstrates, can't strictly guarantee
+every chunk stays under the configured `max_chars` the way the markdown
+chunker can. The PDF fallback path is real code with real test coverage
+(5 tests), it's just not exercised by the current corpus because every
+policy already has a markdown version.
+
 **Embeddings.** Originally `sentence-transformers`/`all-MiniLM-L6-v2`. On
 2026-10-22 Tanu switched this to `fastembed`/`BAAI/bge-small-en-v1.5` (ONNX
 runtime, no torch) after the deployed Render free-tier instance was found to
