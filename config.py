@@ -27,20 +27,15 @@ class Settings:
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
     ANTHROPIC_MODEL: str = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5")
 
-    # Embeddings (local, free)
-    EMBEDDING_MODEL: str = os.getenv(
-        "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
-    )
-
-    # Vector store / corpus
-    CHROMA_DIR: str = os.getenv("CHROMA_DIR", str(ROOT / "chroma_db"))
-    CORPUS_DIR: str = os.getenv("CORPUS_DIR", str(ROOT / "corpus"))
-    COLLECTION_NAME: str = os.getenv("COLLECTION_NAME", "hr_policies")
-
-    # RAG params (tunable for the ablation study)
-    RETRIEVAL_K: int = _int("RETRIEVAL_K", 4)
-    CHUNK_SIZE: int = _int("CHUNK_SIZE", 800)
-    CHUNK_OVERLAP: int = _int("CHUNK_OVERLAP", 120)
+    # NOTE: RAG settings (embedding model, chunk size, retrieval k, vector
+    # store location, collection name) are NOT environment-configurable.
+    # They are fixed constants in rag/config.py, which is the single source
+    # of truth for the RAG layer. This file used to duplicate them with
+    # different (stale) defaults -- e.g. sentence-transformers/MiniLM instead
+    # of the fastembed/bge-small-en-v1.5 the code actually uses, and a 800
+    # char / k=4 default instead of the real 1500 char / k=5 -- which never
+    # took effect since nothing read these fields. Removed to avoid
+    # confusion; see rag/config.py and design-and-evaluation.md section 6.
 
     # MCP
     MCP_TRANSPORT: str = os.getenv("MCP_TRANSPORT", "stdio")
