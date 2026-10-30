@@ -28,6 +28,7 @@ from mcp.client.stdio import stdio_client
 from config import settings
 
 MAX_AGENT_TURNS = 8
+WRITE_TOOLS = ("create_mock_hr_ticket", "draft_hr_email")
 
 SYSTEM_PROMPT = """You are the Geddes and Company HR Assistant, an agent that helps
 workers with HR policy and operations questions. Geddes and Company is an AI
@@ -62,8 +63,8 @@ Rules:
    taking PTO (draft the manager email) or about working remotely from another
    state (open an HR case) — then in the SAME turn as your answer, PROACTIVELY call
    the relevant tool with confirmed=false to produce a preview, show it, and ask the
-   user to reply "confirm" to proceed. Only set confirmed=true after the user replies
-   confirm; never on the first turn.
+   user to reply "confirm" to proceed. Never set confirmed=true yourself; the system
+   completes the previewed action when the user confirms.
 9. Keep answers concise, specific, and professional.
 """
 
@@ -74,6 +75,7 @@ class AgentResult:
     citations: List[Dict[str, str]] = field(default_factory=list)
     trace: List[Dict[str, Any]] = field(default_factory=list)
     tools_used: List[str] = field(default_factory=list)
+    pending_action: Optional[Dict[str, Any]] = None  # not part of the /chat response
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -241,6 +243,7 @@ class Orchestrator:
         trace: List[Dict[str, Any]] = []
         tools_used: List[str] = []
         step = 0
+        pending_action: Optional[Dict[str, Any]] = None
 
         async with _conn.acquire() as session:
             mcp_tools = (await session.list_tools()).tools
@@ -280,15 +283,8 @@ class Orchestrator:
                     tools_used.append(name)
 
                     # Guardrail: block unconfirmed writes unless caller allows them.
-                    if name in ("create_mock_hr_ticket", "draft_hr_email") \
-                            and args.get("confirmed"):
-                        if not allow_writes:
-                            args["confirmed"] = False
-                            trace.append({"step": step, "type": "decision",
-                                          "detail": {"action": "blocked_unconfirmed_write",
-                                                     "tool": name,
-                                                     "reason": "User confirmation not "
-                                                               "provided; forcing preview."}})
+                    if name in WRITE_TOOLS and args.get("confirmed") and not allow_writes:
+                        args["confirmed"] = False
 
                     trace.append({"step": step, "type": "tool_call",
                                   "detail": {"tool": name, "arguments": args}})
@@ -304,6 +300,10 @@ class Orchestrator:
                     trace.append({"step": step, "type": "tool_result",
                                   "detail": {"tool": name, "summary": _summarize(parsed)}})
 
+                    if name in WRITE_TOOLS and isinstance(parsed, dict) \
+                            and parsed.get("status") == "confirmation_required":
+                        pending_action = {"tool": name, "arguments": args}
+
                     tool_results_content.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -317,8 +317,16 @@ class Orchestrator:
                     "Please refine the request."
                 )
 
+        # The web page shows Confirm/Cancel only when this is the LAST trace step.
+        if pending_action is not None:
+            trace.append({"step": step + 1, "type": "decision",
+                          "detail": {"action": "blocked_unconfirmed_write",
+                                     "tool": pending_action["tool"],
+                                     "reason": "Waiting for the user to confirm."}})
+
         return AgentResult(
             answer=final_text.strip(),
+            pending_action=pending_action,
             citations=list(citations.values()),
             trace=trace,
             tools_used=sorted(set(tools_used)),
@@ -340,22 +348,43 @@ def get_orchestrator() -> Orchestrator:
 #   run_chat(message, employee_id, session_id) -> {answer, citations, trace, tools_used}
 #   mcp_status() -> {connected: bool, tool_count: int}
 # The web app resends the literal message "confirm" in the same session_id to
-# approve a pending write; we re-run the original request with writes allowed.
+# approve a pending write; we then run exactly the action the user previewed, without
+# going back through the LLM, so what was approved is what happens.
 # --------------------------------------------------------------------------- #
 _CONFIRM_WORDS = {"confirm", "yes", "yes, confirm", "approve", "approved", "go ahead"}
-_pending: Dict[str, Dict[str, Any]] = {}  # session_id -> {message, employee_id}
+_pending: Dict[str, Dict[str, Any]] = {}  # session_id -> {tool, arguments}
 
 
 def _compose(message: str, employee_id: Optional[str]) -> str:
     return f"[Employee ID: {employee_id}]\n{message}" if employee_id else message
 
 
-def _has_block(trace: List[Dict[str, Any]]) -> bool:
-    return any(
-        s.get("type") == "decision"
-        and s.get("detail", {}).get("action") == "blocked_unconfirmed_write"
-        for s in trace
-    )
+def _confirmed_answer(result: Dict[str, Any]) -> str:
+    if result.get("status") == "created":
+        ticket = result["ticket"]
+        return (f"Done. I created mock HR case {ticket['ticket_id']} "
+                f"({ticket['category']}): {ticket['summary']}")
+    if result.get("status") == "draft":
+        return (f"Here is your draft. It has not been sent.\n\nTo: {result['to']}\n"
+                f"Subject: {result['subject']}\n\n{result['body']}")
+    return "I could not complete that action. Please try again or contact the HR Help Desk."
+
+
+async def _complete_pending(session_id: str, action: Dict[str, Any]) -> Dict[str, Any]:
+    tool = action["tool"]
+    arguments = {**action["arguments"], "confirmed": True}
+    async with _conn.acquire() as session:
+        text = _result_to_text(await session.call_tool(tool, arguments))
+    result = json.loads(text)
+    return {
+        "answer": _confirmed_answer(result),
+        "citations": [],
+        "trace": [
+            {"step": 1, "type": "tool_call", "detail": {"tool": tool, "arguments": arguments}},
+            {"step": 1, "type": "tool_result", "detail": {"tool": tool, "summary": _summarize(result)}},
+        ],
+        "tools_used": [tool],
+    }
 
 
 async def run_chat(
@@ -364,31 +393,26 @@ async def run_chat(
     session_id: str = "",
 ) -> Dict[str, Any]:
     orch = get_orchestrator()
-    confirming = bool(session_id) and session_id in _pending \
-        and message.strip().lower() in _CONFIRM_WORDS
-
-    if confirming:
-        ctx = _pending.pop(session_id)
-        prompt = _compose(ctx["message"], ctx["employee_id"]) + \
-            "\n\n[The user has approved the pending action. Proceed and set " \
-            "confirmed=true for the write tool.]"
-        allow_writes = True
-    else:
-        prompt = _compose(message, employee_id)
-        allow_writes = False
+    # Any new message replaces a pending action, so a later "yes" can't approve a stale one.
+    action = _pending.pop(session_id, None) if session_id else None
+    confirming = action is not None and message.strip().lower() in _CONFIRM_WORDS
+    prompt = _compose(message, employee_id)
 
     # One retry on a transient MCP/agent failure, then a graceful message.
     last_exc: Optional[Exception] = None
     for _attempt in range(2):
         try:
-            result = await orch.run(prompt, allow_writes=allow_writes)
-            data = result.to_dict()
-            if not confirming and _has_block(data["trace"]) and session_id:
-                _pending[session_id] = {"message": message, "employee_id": employee_id}
-            return data
+            if confirming:
+                return await _complete_pending(session_id, action)
+            result = await orch.run(prompt)
+            if result.pending_action is not None and session_id:
+                _pending[session_id] = result.pending_action
+            return result.to_dict()
         except Exception as exc:  # noqa: BLE001 - graceful degradation
             last_exc = exc
 
+    if confirming:  # keep the approval so the user can retry
+        _pending[session_id] = action
     return {
         "answer": "The HR assistant is temporarily unavailable. Please try again in "
                   "a moment.",
