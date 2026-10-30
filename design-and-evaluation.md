@@ -78,7 +78,8 @@ writes a grounded, cited answer.
   - `mcp_status() -> {connected, tool_count}`
 - **Cross-turn confirmation.** When the agent proposes a write it returns a preview and
   a `blocked_unconfirmed_write` decision; the web app resends `"confirm"` in the same
-  `session_id`, and the orchestrator re-runs with writes allowed.
+  `session_id`, and the orchestrator runs exactly the previewed action. Any other message
+  discards the pending action.
 - **Operational trace (no hidden chain-of-thought).** Every response carries a `trace`
   of concise steps:
 
