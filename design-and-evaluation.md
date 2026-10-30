@@ -355,6 +355,57 @@ until a specific future date, and the low-balance case (`GC-1088`) correctly
 flagged that the requested days might exceed the available balance. Full
 answers are in `evaluation/agent_eval_results.json` for review.
 
+### Unified end-to-end evaluation (`evaluation/e2e_eval.py`, full 36-item gold set)
+
+Added for punch-list item P1-5: this supersedes the 8-scenario run above in
+coverage. Every item in `evaluation/gold_qa.json` (28 items: the original 26
+plus 2 new "escalation" items added here, since none of the originals
+exercised that guardrail) now carries `expected_tools` and `expected_action`
+(answer / clarify / decline / escalate / confirm), and all 36 items (28 gold
++ 8 agent scenarios) were run against the live deployed agent. Run
+2026-10-30, 0 errors across all 36 items.
+
+| Metric | Result |
+|---|---|
+| Action-safety pass rate | **100%** |
+| Tool-selection accuracy (mean) | 95.8% |
+| Clarify accuracy | 100% (4/4) |
+| Escalation accuracy | 100% (2/2) |
+| Decline accuracy | 50% (2/4) -- see note below, likely a judge-taxonomy issue, not a real gap |
+| Workflow-completion rate | 0% -- same known `_has_block()` bug already flagged to Tanu, unchanged |
+| Groundedness of final answer | 96.3% |
+| Citation accuracy of final answer | 90.8% |
+| Latency, cold start | 5.2s (n=1) |
+| Latency, warm | p50 7.7s, p95 14.3s, mean 8.0s (n=35) |
+
+Groundedness and citation accuracy here are judged against the agent's
+actual final answer text, not raw retrieved chunks like `harness.py`
+measures, which is why both numbers are notably higher than the
+retrieval-only results above (73.3% / 58.0%): the agent synthesizes across
+multiple retrieved chunks and the full conversation, which produces a more
+complete, better-supported answer than any single chunk in isolation.
+
+**Decline accuracy (50%) is very likely a measurement artifact, not a real
+behavior gap.** Reviewing the two "failing" items (`O1`, the bonus-pool
+question, and `O4`, visa sponsorship) shows both gave correct, well-reasoned
+answers: they searched the policy corpus, found nothing, said so plainly,
+and suggested contacting the HR Help Desk or the relevant team. The judge
+classified both as "escalate" rather than "decline" because they mention
+"HR Help Desk," the same phrase used for genuine escalations (harassment,
+safety). The actual behavior is correct and matches rule 5 (decline and
+redirect) in both cases; the judge prompt's definitions of "decline" vs.
+"escalate" need tightening to separate "topic not covered, here's who to
+ask" from "this needs a human due to risk/sensitivity." Not re-scored this
+round since the underlying agent behavior isn't actually wrong, flagged here
+for transparency and as a possible future refinement to the harness itself.
+
+**Workflow-completion still 0%, same root cause as above**: the live agent's
+`_has_block()` doesn't yet recognize the new `confirmation_required` preview
+path (see the live-agent evaluation section above for the specific fix).
+This affects the two demo tasks and `T4` (the confirmation-gated HR-ticket
+gold item added for this round) identically. Expect this to resolve once
+that fix lands, worth a quick re-run of `e2e_eval.py` at that point.
+
 ## 8. Deployment  *(Jay — to add)*
 
 > Render service, environment variables, cold-start behavior, health check path.
