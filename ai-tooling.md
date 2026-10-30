@@ -6,6 +6,12 @@
 
 ## 1. Project-level tooling
 
+- **Claude Code / Claude (Cowork)** was the primary engineering assistant for all three of us: scaffolding and writing code against a shared interface spec, drafting tests, and iterating on bugs found during evaluation.
+- **Anthropic API** is the project's only LLM provider, for both the agent's tool-calling loop and as an LLM judge inside the evaluation harnesses, a constraint fixed by the team on Oct 17 and never relaxed.
+- **GitHub** for version control: one branch per workstream, pull requests reviewed and merged by Tanu, with `.github/workflows/ci.yml` running install + import-check + pytest on every push/PR and gating the Render deploy.
+- **Render** for the one free-tier deployment (`ask-glenn`), set up from `render.yaml`.
+- **Claude** was also used by Jay to run an independent rubric self-assessment against this repo (see `Ask_Glenn_Grade_and_Punch_List.docx`), which is how several of the fixes and write-ups in this document and `design-and-evaluation.md` got prioritized.
+
 ## 2. Individual contributions
 
 ### 2.1 Jay Bryant
@@ -104,12 +110,27 @@ use the web service ask-glenn 2. give me the zip file to drop into the repo. 3. 
 - Kept the package as `mcp_server/` because a top-level `mcp/` shadows the installed MCP SDK.
 - Replaced a per-request subprocess (which reloaded the embedding model each call and caused free-tier out-of-memory restarts) with one persistent MCP connection.
 - Fixed a tool that passed only a truncated snippet to the model instead of the full policy text.
-- Pinned CPU-only torch so the free-tier build would not pull the multi-GB GPU wheel.
 
 All AI-generated code in my area was reviewed and tested (pytest + CI) before merge, and the design decisions were my own.
 
 ### 2.3 Peter Wong
 
+**Tool:** Claude (Claude Code / Cowork), used as an engineering pair for the RAG layer and all of the project's evaluation.
+
+**My workstream:** `rag/` (heading-aware ingestion, the Chroma index, `retrieve()` against the frozen interface spec) and `evaluation/` (the 28-item gold Q&A set, and three evaluation harnesses: retrieval-only, live-agent, and the unified end-to-end run covering tool-selection, workflow completion, clarify/escalation/decline accuracy, action-safety and latency). Also wrote `README.md` and cleaned up a config/docs mismatch between `rag/config.py` and the root `config.py`/`.env.example`.
+
+**How I used it.** Built the RAG layer and both the retrieval harness and the gold set from the policy corpus and the interface spec, then kept iterating: every time a live evaluation run surfaced something unexpected, I had it trace through the actual code (not just assume) before reporting anything back to the team.
+
+**What worked well.** Fast to stand up a working RAG pipeline and a real evaluation harness from scratch; good at tracing an unexpected result back to the exact line of code responsible, for example finding the precise reason the confirm-flow bug in `agent/orchestrator.py` doesn't work (`_has_block()` not recognizing the new confirmation-preview path) by reading the actual diff rather than guessing.
+
+**What needed human oversight / correction (reviewed before trusting or reporting):**
+- My own first live-agent evaluation run misreported a "safety regression" (action-safety dropped to 50%) because the check only looked at whether a write tool's *name* appeared in the response, not whether it actually completed. Caught this before telling the team anything was broken, fixed the check, and confirmed real behavior was safe the whole time.
+- Repeatedly checked team planning docs (the tech-stack map, `.env.example`, `config.py`) against the actual merged code rather than trusting them, since they went stale more than once as the embedding model and settings changed.
+- The evaluation harnesses need real internet access (to download the embedding model, and to reach the live deployed URL) that an AI agent's own sandboxed environment doesn't have; actual evaluation runs were executed on my own machine, not inside the assistant's sandbox.
+- Verified git/GitHub steps (tokens, pull requests) by hand at every step rather than letting them run unconfirmed, since I was new to the workflow.
+
 ## 3. Scope and honesty statement
 
-All AI-generated code in this repository was reviewed, tested, and where necessary corrected by the team member responsible for that area. Every design and implementation decision described in README.md was made by us. The site images in frontend are AI-generated and are cleared for use per the project brief. Verification was manual and script-assisted: endpoints were exercised by hand and by ad-hoc checks written during development, and results were confirmed by querying PostgreSQL directly. No formal test suite is shipped as a project deliverable, consistent with the brief's note that significant testing is outside this project's scope. Verification is described in README.md under Testing Notes.
+All AI-generated code in this repository was reviewed, tested, and where necessary corrected by the team member responsible for that area. Every design and implementation decision described in `README.md` and `design-and-evaluation.md` was made by us. The site images used by the web app are AI-generated and are cleared for use per the project brief.
+
+Verification was both automated and manual. A pytest suite (`tests/`, `rag/tests/`, `evaluation/tests/`) runs on every push and pull request via `.github/workflows/ci.yml`, which gates the Render deploy, this is a real, shipped test suite, not something out of scope for this project. Storage is a local Chroma vector index (`rag/chroma_index/`, rebuilt from the repo) plus JSON mock data (`mock_data/`); there is no PostgreSQL or other database in this project. Beyond the automated tests, the system was verified end-to-end by hand against the live deployed URL and with three separate evaluation scripts in `evaluation/` (retrieval quality, live-agent behavior, and a unified end-to-end run), with raw results committed alongside the write-up in `design-and-evaluation.md`.
