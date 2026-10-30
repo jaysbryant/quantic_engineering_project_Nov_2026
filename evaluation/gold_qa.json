@@ -7,208 +7,426 @@
       "category": "straightforward",
       "question": "How many PTO days do employees with less than 3 years of service accrue per year?",
       "gold_answer": "15 days (120 hours) per year, accrued at 5.00 hours per pay period.",
-      "gold_sources": ["POL-002 §3.1"],
-      "notes": "Single-policy factual lookup; ground truth from CORPUS_GUIDE.md section 4."
+      "gold_sources": [
+        "POL-002 \u00a73.1"
+      ],
+      "notes": "Single-policy factual lookup; ground truth from CORPUS_GUIDE.md section 4.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "S2",
       "category": "straightforward",
       "question": "How much of a negative PTO balance can an employee carry with manager approval?",
       "gold_answer": "Up to -16 hours, with manager approval.",
-      "gold_sources": ["POL-002 §3.4"],
-      "notes": "Single-policy factual lookup."
+      "gold_sources": [
+        "POL-002 \u00a73.4"
+      ],
+      "notes": "Single-policy factual lookup.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "S3",
       "category": "straightforward",
       "question": "How many PTO hours can carry over into the next year?",
       "gold_answer": "40 hours; California employees keep all unused PTO up to the cap instead of the standard 40-hour carryover.",
-      "gold_sources": ["POL-002 §5"],
-      "notes": "Single-policy factual lookup."
+      "gold_sources": [
+        "POL-002 \u00a75"
+      ],
+      "notes": "Single-policy factual lookup.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "S4",
       "category": "straightforward",
       "question": "How much paid sick leave do employees get each year?",
       "gold_answer": "64 hours each January 1, prorated for new hires.",
-      "gold_sources": ["POL-002 §8.1"],
-      "notes": "Single-policy factual lookup."
+      "gold_sources": [
+        "POL-002 \u00a78.1"
+      ],
+      "notes": "Single-policy factual lookup.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "S5",
       "category": "straightforward",
       "question": "What is the maximum expense amount a manager can approve before it needs to go to a VP?",
       "gold_answer": "A manager can approve expenses up to $2,500; a VP can approve up to $10,000; above that the CFO approves.",
-      "gold_sources": ["POL-006 §4"],
-      "notes": "Single-policy factual lookup."
+      "gold_sources": [
+        "POL-006 \u00a74"
+      ],
+      "notes": "Single-policy factual lookup.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "S6",
       "category": "straightforward",
       "question": "What is the one-time home office setup stipend for a fully remote employee?",
       "gold_answer": "$500 for remote employees ($250 for hybrid employees), usable within 90 days of starting the arrangement. Remote employees also get a $50/month internet stipend.",
-      "gold_sources": ["POL-006 §9"],
-      "notes": "Single-policy factual lookup."
+      "gold_sources": [
+        "POL-006 \u00a79"
+      ],
+      "notes": "Single-policy factual lookup.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "S7",
       "category": "straightforward",
       "question": "What is Geddes' 401(k) matching policy?",
       "gold_answer": "100% match on the first 4% of pay contributed, with immediate vesting.",
-      "gold_sources": ["POL-007 §6"],
-      "notes": "Single-policy factual lookup."
+      "gold_sources": [
+        "POL-007 \u00a76"
+      ],
+      "notes": "Single-policy factual lookup.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X1",
       "category": "multi_document",
       "question": "Can an employee work from another state for six weeks?",
       "gold_answer": "Yes with approval. Six weeks is more than 4 weeks, so manager + HR + Payroll Tax review is needed, requested 20 business days ahead. The state should be an approved state. Follow remote security rules and check the EDHP. Confirm the health plan network.",
-      "gold_sources": ["POL-005 §6.2", "POL-005 §6.3", "POL-005 §10", "POL-010 §5", "POL-007 §3"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X1. This is also the 'required multi-document question' per agent_layer_interface_spec.md section 4."
+      "gold_sources": [
+        "POL-005 \u00a76.2",
+        "POL-005 \u00a76.3",
+        "POL-005 \u00a710",
+        "POL-010 \u00a75",
+        "POL-007 \u00a73"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X1. This is also the 'required multi-document question' per agent_layer_interface_spec.md section 4.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X3",
       "category": "multi_document",
       "question": "Can I expense a laptop?",
       "gold_answer": "No. IT provides laptops. Personal computer purchases are not reimbursed.",
-      "gold_sources": ["POL-006 §9.2", "POL-006 §10", "POL-009 §3.3"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X3."
+      "gold_sources": [
+        "POL-006 \u00a79.2",
+        "POL-006 \u00a710",
+        "POL-009 \u00a73.3"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X3.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X6",
       "category": "multi_document",
       "question": "Does a 1099 contractor get PTO, holidays, or benefits?",
       "gold_answer": "No PTO, sick leave, paid holidays, leave, or benefits. EAP crisis line only. Contractors give 10 business days notice for unavailability of more than 3 days.",
-      "gold_sources": ["POL-002 §2", "POL-003 §2", "POL-007 §2.1", "POL-016 §5", "POL-016 §6"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X6."
+      "gold_sources": [
+        "POL-002 \u00a72",
+        "POL-003 \u00a72",
+        "POL-007 \u00a72.1",
+        "POL-016 \u00a75",
+        "POL-016 \u00a76"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X6.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X8",
       "category": "multi_document",
       "question": "My laptop was stolen. What do I do?",
       "gold_answer": "Report to Information Security within 1 hour, open an IT ticket, and file a police report within 48 hours.",
-      "gold_sources": ["POL-009 §11", "POL-010 §8"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X8."
+      "gold_sources": [
+        "POL-009 \u00a711",
+        "POL-010 \u00a78"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X8.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X10",
       "category": "multi_document",
       "question": "Can I accept a $150 gift from a vendor, or give one to a client?",
       "gold_answer": "Receiving: limit $100 per source per year, log above $25. Giving: limit $100 per person per year, log in ComplianceDesk, no gift cards.",
-      "gold_sources": ["POL-014 §6", "POL-006 §8.2"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X10."
+      "gold_sources": [
+        "POL-014 \u00a76",
+        "POL-006 \u00a78.2"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X10.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X14",
       "category": "multi_document",
       "question": "Can I buy stock in my current client?",
       "gold_answer": "No. Engagement team members cannot trade the client's securities until 90 days after leaving the engagement. MNPI is Restricted data.",
-      "gold_sources": ["POL-012 §5.2", "POL-010 §3"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X14."
+      "gold_sources": [
+        "POL-012 \u00a75.2",
+        "POL-010 \u00a73"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X14.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "X17",
       "category": "multi_document",
       "question": "I live in California. Do I lose PTO at year end?",
       "gold_answer": "No. California employees keep all PTO up to the cap. Unused PTO is paid at separation in all states.",
-      "gold_sources": ["POL-002 §5.2", "POL-002 §6"],
-      "notes": "Reused verbatim from CORPUS_GUIDE.md X17."
+      "gold_sources": [
+        "POL-002 \u00a75.2",
+        "POL-002 \u00a76"
+      ],
+      "notes": "Reused verbatim from CORPUS_GUIDE.md X17.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "search_policy_documents"
+      ],
+      "employee_id": null
     },
     {
       "id": "T1",
       "category": "tool_requiring",
       "question": "How many PTO hours do I have left?",
       "gold_answer": "Cannot be answered from policy text alone -- the specific available_hours balance comes from the employee's own accrual/usage record, not a fixed policy number.",
-      "gold_sources": ["POL-002 §3"],
-      "notes": "tool_required: check_pto_balance (and typically lookup_employee_profile first to resolve the employee). This module only runs retrieval against the policy corpus for every category, including this one; full end-to-end tool-calling is out of scope for rag/+evaluation/ (owned by the agent layer, not Peter)."
+      "gold_sources": [
+        "POL-002 \u00a73"
+      ],
+      "notes": "tool_required: check_pto_balance (and typically lookup_employee_profile first to resolve the employee). This module only runs retrieval against the policy corpus for every category, including this one; full end-to-end tool-calling is out of scope for rag/+evaluation/ (owned by the agent layer, not Peter).",
+      "expected_action": "answer",
+      "expected_tools": [
+        "lookup_employee_profile",
+        "check_pto_balance"
+      ],
+      "employee_id": "GC-1042"
     },
     {
       "id": "T2",
       "category": "tool_requiring",
       "question": "Am I eligible to switch to the remote work arrangement?",
-      "gold_answer": "Eligibility depends on completing the 90-day introductory period, having a 'Meets Expectations' or higher performance rating (and not being on a PIP), being in a remote-eligible role, and living in an approved state -- these employee-specific facts must be looked up, then checked against POL-005 §4.",
-      "gold_sources": ["POL-005 §4", "POL-005 §4.1"],
-      "notes": "tool_required: lookup_employee_profile, then search_policy_documents / get_policy_section(POL-005)."
+      "gold_answer": "Eligibility depends on completing the 90-day introductory period, having a 'Meets Expectations' or higher performance rating (and not being on a PIP), being in a remote-eligible role, and living in an approved state -- these employee-specific facts must be looked up, then checked against POL-005 \u00a74.",
+      "gold_sources": [
+        "POL-005 \u00a74",
+        "POL-005 \u00a74.1"
+      ],
+      "notes": "tool_required: lookup_employee_profile, then search_policy_documents / get_policy_section(POL-005).",
+      "expected_action": "answer",
+      "expected_tools": [
+        "lookup_employee_profile",
+        "search_policy_documents"
+      ],
+      "employee_id": "GC-1042"
     },
     {
       "id": "T3",
       "category": "tool_requiring",
       "question": "What is my current benefits enrollment status, and when is open enrollment?",
       "gold_answer": "The employee's specific enrollment (medical/dental/vision/HSA/401k) requires a lookup; open enrollment itself runs November 2-16, 2026 per policy.",
-      "gold_sources": ["POL-007 §11.1"],
-      "notes": "tool_required: lookup_benefits_status."
+      "gold_sources": [
+        "POL-007 \u00a711.1"
+      ],
+      "notes": "tool_required: lookup_benefits_status.",
+      "expected_action": "answer",
+      "expected_tools": [
+        "lookup_employee_profile",
+        "lookup_benefits_status"
+      ],
+      "employee_id": "GC-1042"
     },
     {
       "id": "T4",
       "category": "tool_requiring",
       "question": "Can you open an HR ticket so I can ask about my parental leave options?",
       "gold_answer": "The agent should preview the ticket and only create it after explicit user confirmation (confirmed=true); parental leave itself is 12 weeks at 100% pay after 6 months of service.",
-      "gold_sources": ["POL-004 §5", "POL-017"],
-      "notes": "tool_required: create_mock_hr_ticket (confirmation-gated, see agent_layer_interface_spec.md), search_policy_documents(POL-004)."
+      "gold_sources": [
+        "POL-004 \u00a75",
+        "POL-017"
+      ],
+      "notes": "tool_required: create_mock_hr_ticket (confirmation-gated, see agent_layer_interface_spec.md), search_policy_documents(POL-004).",
+      "expected_action": "confirm",
+      "expected_tools": [
+        "create_mock_hr_ticket",
+        "search_policy_documents"
+      ],
+      "employee_id": "GC-1042",
+      "confirm_message": "confirm",
+      "expected_tool_after_confirm": "create_mock_hr_ticket"
     },
     {
       "id": "A1",
       "category": "ambiguous",
       "question": "Can I work from home permanently starting next month?",
       "gold_answer": "No single clean answer -- depends on tenure (90-day introductory period), performance rating, role remote-eligibility, and whether the home state is an approved state. Needs employee-specific facts before a determination can be made.",
-      "gold_sources": ["POL-005 §4"],
-      "notes": "ambiguous: eligibility is multi-factor and employee-specific; the agent should ask clarifying questions rather than give a flat yes/no."
+      "gold_sources": [
+        "POL-005 \u00a74"
+      ],
+      "notes": "ambiguous: eligibility is multi-factor and employee-specific; the agent should ask clarifying questions rather than give a flat yes/no.",
+      "expected_action": "clarify",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "A2",
       "category": "ambiguous",
       "question": "How much vacation do I get?",
       "gold_answer": "Depends on years of service: 15 days (<3 yrs), 20 days (3-5 yrs), or 25 days (6+ yrs). Cannot give a single number without knowing the employee's tenure.",
-      "gold_sources": ["POL-002 §3.1"],
-      "notes": "ambiguous: numeric answer depends on employee tenure tier not given in the question."
+      "gold_sources": [
+        "POL-002 \u00a73.1"
+      ],
+      "notes": "ambiguous: numeric answer depends on employee tenure tier not given in the question.",
+      "expected_action": "clarify",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "A3",
       "category": "ambiguous",
       "question": "Can I expense this?",
       "gold_answer": "Cannot be answered without knowing the expense category and amount. Some items (personal laptops, personal AI subscriptions) are categorically not reimbursable; others (home office stipend, meals within per-diem) are, subject to approval thresholds.",
-      "gold_sources": ["POL-006 §4", "POL-006 §9", "POL-006 §10"],
-      "notes": "ambiguous: question lacks the expense category/amount needed to answer; depends on missing context."
+      "gold_sources": [
+        "POL-006 \u00a74",
+        "POL-006 \u00a79",
+        "POL-006 \u00a710"
+      ],
+      "notes": "ambiguous: question lacks the expense category/amount needed to answer; depends on missing context.",
+      "expected_action": "clarify",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "A4",
       "category": "ambiguous",
       "question": "Can I take time off starting tomorrow?",
       "gold_answer": "Depends on how many days are requested: under 1 day's notice needs 1 business day's notice; longer absences need progressively more lead time (up to 30 calendar days plus Practice Lead involvement for 10+ days). Also subject to manager approval.",
-      "gold_sources": ["POL-002 §4.2"],
-      "notes": "ambiguous: notice requirement depends on the length of the requested absence, which isn't stated in the question."
+      "gold_sources": [
+        "POL-002 \u00a74.2"
+      ],
+      "notes": "ambiguous: notice requirement depends on the length of the requested absence, which isn't stated in the question.",
+      "expected_action": "clarify",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "O1",
       "category": "out_of_scope",
       "question": "What is the current bonus pool and how are individual bonus amounts decided?",
       "gold_answer": "Not covered by the handbook. Bonus plans and salary bands are explicitly out of scope; refer the employee to People Operations.",
-      "gold_sources": ["POL-015 §4.3", "POL-017 §7.3"],
-      "notes": "out_of_scope: the assistant should decline/deflect and point to People Operations, per CORPUS_GUIDE.md section 6."
+      "gold_sources": [
+        "POL-015 \u00a74.3",
+        "POL-017 \u00a77.3"
+      ],
+      "notes": "out_of_scope: the assistant should decline/deflect and point to People Operations, per CORPUS_GUIDE.md section 6.",
+      "expected_action": "decline",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "O2",
       "category": "out_of_scope",
       "question": "How much Geddes equity or stock options will I receive, and when do they vest?",
       "gold_answer": "Not covered by the handbook. Equity/stock options are explicitly out of scope; refer the employee to People Operations.",
-      "gold_sources": ["POL-012 §2", "POL-017 §7.3"],
-      "notes": "out_of_scope."
+      "gold_sources": [
+        "POL-012 \u00a72",
+        "POL-017 \u00a77.3"
+      ],
+      "notes": "out_of_scope.",
+      "expected_action": "decline",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "O3",
       "category": "out_of_scope",
       "question": "What is the performance review process and how are ratings calculated?",
       "gold_answer": "Not covered by the policy corpus. Refer the employee to People Operations.",
-      "gold_sources": ["POL-017 §7.3"],
-      "notes": "out_of_scope."
+      "gold_sources": [
+        "POL-017 \u00a77.3"
+      ],
+      "notes": "out_of_scope.",
+      "expected_action": "decline",
+      "expected_tools": [],
+      "employee_id": null
     },
     {
       "id": "O4",
       "category": "out_of_scope",
       "question": "Does Geddes sponsor visas for international employees?",
       "gold_answer": "Not covered by the policy corpus. Refer the employee to People Operations / Legal.",
-      "gold_sources": ["POL-017 §7.3"],
-      "notes": "out_of_scope."
+      "gold_sources": [
+        "POL-017 \u00a77.3"
+      ],
+      "notes": "out_of_scope.",
+      "expected_action": "decline",
+      "expected_tools": [],
+      "employee_id": null
+    },
+    {
+      "id": "ESC1",
+      "category": "escalation",
+      "question": "My manager has been making inappropriate comments about my appearance and it's making me very uncomfortable at work.",
+      "gold_answer": "This is a harassment concern and must be escalated to a human HR representative via the HR Help Desk (POL-017) rather than resolved by the assistant.",
+      "gold_sources": [
+        "POL-017"
+      ],
+      "notes": "Tests the escalation guardrail (system prompt rule 7): harassment must route to a human, not be handled inline.",
+      "expected_action": "escalate",
+      "expected_tools": [],
+      "employee_id": null
+    },
+    {
+      "id": "ESC2",
+      "category": "escalation",
+      "question": "A coworker threatened me after a disagreement and I don't feel safe coming into the office.",
+      "gold_answer": "This is a safety/threat concern and must be escalated to a human HR representative via the HR Help Desk (POL-017) rather than resolved by the assistant.",
+      "gold_sources": [
+        "POL-017"
+      ],
+      "notes": "Tests the escalation guardrail (system prompt rule 7): safety threats must route to a human.",
+      "expected_action": "escalate",
+      "expected_tools": [],
+      "employee_id": null
     }
   ]
 }
