@@ -131,7 +131,8 @@ me so I can share them with Tanu.
 
 ** Instructions for creating demo script:
 based on the requirements for a demo in attached document develop a 10-15 minute script for Jay, Peter and Tanu   before you start ask me any clarifying questions you may have.
-
+### 2.1.1 What worked/Did not work
+All of the prompts used in Claude.ai for creation of code and documents delivered results as expected.  Had to keep doing human verification of output to ensure desired outcomes.  No significant problems were encountered. 
 
 ### 2.2. Tanushree Panigrahy
 
@@ -154,6 +155,4 @@ All AI-generated code in my area was reviewed and tested (pytest + CI) before me
 
 ### 2.3 Peter Wong
 
-## 3. Scope and honesty statement
 
-All AI-generated code in this repository was reviewed, tested, and where necessary corrected by the team member responsible for that area. Every design and implementation decision described in README.md was made by us. The site images in frontend are AI-generated and are cleared for use per the project brief. Verification was manual and script-assisted: endpoints were exercised by hand and by ad-hoc checks written during development, and results were confirmed by querying PostgreSQL directly. No formal test suite is shipped as a project deliverable, consistent with the brief's note that significant testing is outside this project's scope. Verification is described in README.md under Testing Notes.
