@@ -204,7 +204,7 @@ GitHub Actions runs `.github/workflows/ci.yml` on each push and pull request:
 4. Run `pytest`.
 5. Deploy to Render. This job runs only on `main` and only after all tests pass.
 
-The deploy job calls the Render deploy hook from the `RENDER_DEPLOY_HOOK` GitHub secret. Render auto-deploy is off, so only a passing pipeline deploys.
+The deploy job calls the Render deploy hook from the `RENDER_DEPLOY_HOOK_URL` GitHub secret. Render auto-deploy is off, so only a passing pipeline deploys.
 
 ## Safety
 
