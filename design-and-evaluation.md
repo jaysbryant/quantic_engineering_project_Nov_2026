@@ -80,6 +80,16 @@ writes a grounded, cited answer.
   a `blocked_unconfirmed_write` decision; the web app resends `"confirm"` in the same
   `session_id`, and the orchestrator runs exactly the previewed action. Any other message
   discards the pending action.
+- **Short history per session.** The last four user/assistant exchanges of a `session_id`
+  (text only, no tool results) are sent with each new message, so an answer to a
+  clarifying question keeps its context. History lives in memory, capped at 500
+  sessions with the oldest dropped first, and is lost on restart like the free
+  instance's other local state.
+- **Decision steps.** The model begins its final answer with one
+  `DECISION: answer|clarify|decline|escalate - reason` line (system prompt rule 10).
+  The orchestrator removes it from the answer and records it as a `decision` step, so the
+  trace shows each clarify, decline and escalate choice. A pending write's
+  `blocked_unconfirmed_write` step always comes after it, as the web page expects.
 - **Operational trace (no hidden chain-of-thought).** Every response carries a `trace`
   of concise steps:
 
@@ -88,7 +98,7 @@ writes a grounded, cited answer.
 | `discovery` | `tools_discovered` | the eight tool names |
 | `tool_call` | `tool`, `arguments` | `check_pto_balance {employee_id: GC-1042}` |
 | `tool_result` | `tool`, `summary` | `found=true; available_hours=62` |
-| `decision` | `action`, `reason` | `escalate` / `clarify` / `blocked_unconfirmed_write` |
+| `decision` | `action`, `reason` | `answer` / `clarify` / `decline` / `escalate` / `blocked_unconfirmed_write` / `tool_unavailable` |
 
 ---
 

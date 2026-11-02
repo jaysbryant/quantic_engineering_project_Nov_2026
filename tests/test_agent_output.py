@@ -29,7 +29,7 @@ def test_citations_keep_title_and_snippet_from_every_rag_tool():
 
 
 def test_agent_error_is_logged_not_returned(monkeypatch, caplog):
-    async def boom(_prompt):
+    async def boom(_prompt, **_):
         raise RuntimeError("secret-internal-detail")
 
     monkeypatch.setattr(O.get_orchestrator(), "run", boom)
