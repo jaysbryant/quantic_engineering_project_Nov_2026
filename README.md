@@ -167,7 +167,7 @@ The evaluation set is in `evaluation/gold_qa.json`. It has 26 items with gold an
 Run the evaluation against a local server:
 
 ```bash
-python evaluation/run_eval.py --base-url http://localhost:8000
+python -m evaluation.harness
 ```
 
 Run it against the deployed app:
@@ -176,20 +176,17 @@ Run it against the deployed app:
 python evaluation/run_eval.py --base-url https://ask-glenn.onrender.com
 ```
 
-The harness calls `/chat` for each item. It records the answer, citations, trace, and latency. Results go to `evaluation/results/`.
+The harness calls `rag.retrieve ` for each item. It records the answer, citations, trace, and latency. Results go to `evaluation/results.json`.
 
 Metrics:
 
-- **Answer quality:** groundedness, citation accuracy, partial match to the gold answer.
-- **Agent behavior:** tool selection accuracy, workflow completion rate, clarification and escalation accuracy, action-safety pass rate.
-- **System:** latency p50 and p95, with cold start and warm start reported apart.
-- **Ablation:** retrieval k of 3, 5, and 8.
+reports groundedness and citation accuracy (only with ANTHROPIC_API_KEY set), retrieval latency p50/p95 and the k = 3, 5, 8 ablation
 
 See `design-and-evaluation.md` for the results.
 
 ## Deployment
 
-The app runs as one free web service on Render. `render.yaml` holds the settings.
+The app runs as one paid web service on Render. `render.yaml` holds the settings.
 
 | Setting | Value |
 | --- | --- |
@@ -204,13 +201,13 @@ The build step rebuilds the Chroma index each time. Render free instances lose l
 
 GitHub Actions runs `.github/workflows/ci.yml` on each push and pull request:
 
-1. Install the pinned dependencies.
-2. Import the app as a start check.
-3. Build a small test index.
+1. Install install_deps.sh.
+2. Import check.
+   
 4. Run `pytest`.
 5. Deploy to Render. This job runs only on `main` and only after all tests pass.
 
-The deploy job calls the Render deploy hook from the `RENDER_DEPLOY_HOOK` GitHub secret. Render auto-deploy is off, so only a passing pipeline deploys.
+The deploy job calls the Render deploy hook from the `RENDER_DEPLOY_HOOK_URL` GitHub secret. Render auto-deploy is off, so only a passing pipeline deploys.
 
 ## Safety
 
