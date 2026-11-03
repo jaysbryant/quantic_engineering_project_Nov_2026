@@ -1,17 +1,17 @@
-# Render Blueprint: one free web service for Ask Glenn (app + agent + MCP server in one process).
+# Render Blueprint: one paid (Starter) web service for Ask Glenn (app + agent + MCP server in one process).
 # Deploys are triggered by GitHub Actions (.github/workflows/ci.yml) only after the
 # install, import check and pytest steps pass on main, so Render's own auto-deploy is off.
 services:
   - type: web
     name: ask-glenn
     runtime: python
-    plan: free
+    plan: starter
     branch: main
     autoDeployTrigger: "off"
     buildCommand: bash .github/scripts/install_deps.sh && python -m rag.ingest
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     # Render polls this every few seconds. /health starts the MCP tool server on
-    # every call, which is too slow on the free plan's CPU and caused restart loops,
+    # every call, which is too slow on a 0.5 CPU instance and caused restart loops,
     # so Render checks the static home page instead. /health is still there for people.
     healthCheckPath: /
     envVars:

@@ -11,7 +11,7 @@ Quantic AI Engineering project, November 2026. Team: Jay, Peter, Tanu.
 | App | https://ask-glenn.onrender.com/ |
 | Health check | https://ask-glenn.onrender.com/health |
 
-> **Cold start.** The app runs on the Render paid tier. The service sleeps after 15 minutes with no traffic. The first request after sleep takes about one minute. The page shows a waking message during this time. Later requests are fast. Open the `/health` URL first to wake the service.
+> **Hosting.** The app runs on a paid Render plan (Starter: 0.5 CPU, 512 MB RAM). Paid services do not sleep, so there is no idle cold start. The first request after a deploy or restart can be slower while the embedding model loads. If an answer takes more than 5 seconds, the page shows a waiting message.
 
 ## What Glenn does
 
@@ -177,7 +177,7 @@ Metrics: the harness reports groundedness and citation accuracy (only with ANTHR
 
 ## Deployment
 
-The app runs as one paid web service on Render. `render.yaml` holds the settings.
+The app runs as one paid web service on Render (Starter plan). `render.yaml` holds the settings.
 
 | Setting | Value |
 | --- | --- |
@@ -186,7 +186,7 @@ The app runs as one paid web service on Render. `render.yaml` holds the settings
 | Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
 | Environment variables | `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` in the Render dashboard. `render.yaml` sets `AGENT_MODE=real` and `PYTHON_VERSION`. Add `HF_TOKEN` if you use it. |
 
-The build step rebuilds the Chroma index each time. Render free instances lose local files on restart, so the index must come from the committed corpus.
+The build step rebuilds the Chroma index each time. Render instances lose local files on each deploy and restart, so the index must come from the committed corpus.
 
 ### CI/CD
 
@@ -213,7 +213,7 @@ The deploy job calls the Render deploy hook from the `RENDER_DEPLOY_HOOK_URL` Gi
 | File | Content |
 | --- | --- |
 | `design-and-evaluation.md` | Design choices, architecture diagram, evaluation results |
-| `deployed.md` | Deployed URL, health URL, cold-start notes |
+| `deployed.md` | Deployed URL, health URL, hosting plan, deploy steps |
 | `ai-tooling.md` | How the team used AI coding tools |
 
 All company data, employees, and policies in this project are synthetic.
