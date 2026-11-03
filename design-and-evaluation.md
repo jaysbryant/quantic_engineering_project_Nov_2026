@@ -36,28 +36,27 @@ flowchart TD
 |---|---|---|
 | Agent LLM | Anthropic API, `claude-sonnet-5` | Reliable multi-step tool use. Key read from the environment. |
 | Embeddings | Local `all-MiniLM-L6-v2` (sentence-transformers) | Free, in-process, no embeddings API needed. |
-| Vector store | Chroma, rebuilt from the repo at deploy | Free instances lose local writes on restart. |
+| Vector store | Chroma, rebuilt from the repo at deploy | Render instances lose local writes on each deploy and restart. |
 | Web framework | FastAPI | Typed `/chat` and `/health`; works cleanly with the MCP Python SDK. |
 | Agent pattern | Manual tool-calling loop (no framework) | Fewer dependencies and full control of the trace. |
 
-### Free-tier compatibility
+### Hosting plan
 
-The system is designed to run within a free tier: one single service, **no paid
-database**, and a local vector index built from the committed corpus at deploy time.
-Secrets are read from the environment, so no paid managed service is required, and the
-project can be completed without paid hosting. The only component that strained a
-512 MB free instance was the local embedding model, so PR #12 switched it to the
-lighter ONNX-based `fastembed` (`bge-small-en-v1.5`). The deployed service, including
-the demo, runs on Render's free plan (`plan: free` in `render.yaml`). The LLM uses an
-API key (an allowed option), and nothing else requires paid infrastructure. The cost of
-the free plan is cold starts; `deployed.md` covers them.
+The deployed service, including the demo, runs on a paid Render plan (Starter: 0.5 CPU,
+512 MB RAM; `plan: starter` in `render.yaml`). A paid service does not sleep when idle,
+so the demo has no idle cold start. The design stays small: one single service, **no
+paid database**, and a local vector index built from the committed corpus at deploy
+time. Secrets are read from the environment. The only component that strained a
+512 MB instance was the local embedding model, so PR #12 switched it to the lighter
+ONNX-based `fastembed` (`bge-small-en-v1.5`). The LLM uses an API key (an allowed
+option).
 
 ### Performance note (persistent MCP connection)
 
 The orchestrator keeps **one persistent MCP connection** rather than spawning the
 tools server per request. The embedding model therefore loads once (first tool call
 ~3 s) and is reused on every subsequent request (~2 ms), which keeps memory flat on a
-free instance and keeps responses fast.
+512 MB instance and keeps responses fast.
 
 ---
 
@@ -83,7 +82,7 @@ writes a grounded, cited answer.
 - **Short history per session.** The last four user/assistant exchanges of a `session_id`
   (text only, no tool results) are sent with each new message, so an answer to a
   clarifying question keeps its context. History lives in memory, capped at 500
-  sessions with the oldest dropped first, and is lost on restart like the free
+  sessions with the oldest dropped first, and is lost on restart like the
   instance's other local state.
 - **Decision steps.** The model begins its final answer with one
   `DECISION: answer|clarify|decline|escalate - reason` line (system prompt rule 10).
