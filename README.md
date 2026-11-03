@@ -34,15 +34,15 @@ One Render web service holds the full stack.
 
 | Layer | Technology | Folder |
 | --- | --- | --- |
-| Web app | Python 3.11, FastAPI, static HTML and JavaScript | `app/` |
+| Web app | Python 3.12, FastAPI, static HTML and JavaScript | `app/` |
 | Agent orchestrator | Manual tool-calling loop, official MCP Python SDK client | `agent/` |
 | MCP server | FastMCP over stdio, server name `geddes-hr-tools`, 8 tools | `mcp_server/` |
 | RAG index | Chroma, fastembed `BAAI/bge-small-en-v1.5`, heading-aware chunks | `rag/` |
-| Policy corpus | 17 policy files in Markdown and PDF | `corpus/` |
+| Policy corpus | 17 policy files in Markdown and PDF | `policy_corpus/markdown/ and policy_corpus/pdf/` |
 | Mock data | JSON files for employees, PTO, benefits, managers, tickets | `mock_data/` |
-| LLM | Groq, Llama 3.3 70B | Environment variables |
-| Evaluation | 25 gold items and the harness | `evaluation/` |
-| Tests | App start, MCP discovery, MCP tool call, `/chat` smoke test | `tests/` |
+| LLM | Anthropic API, model set by ANTHROPIC_MODEL | Environment variables |
+| Evaluation | 26 items in evaluation/gold_qa.json | `evaluation/` |
+| Tests | 49 tests, which also cover the confirm flow, decision steps, chat history and citations `/chat` smoke test | `tests/` |
 
 **Note on `mcp_server/`.** The brief names an `mcp/` folder. A top-level `mcp/` folder hides the installed `mcp` SDK and breaks its imports. We use `mcp_server/` as the equivalent folder.
 
@@ -52,9 +52,9 @@ See `design-and-evaluation.md` for design reasons and the architecture diagram.
 
 ### Requirements
 
-- Python 3.11
+- Python 3.12
 - Git
-- A Groq API key (free tier)
+- A Anthropic API key (free tier)
 
 ### 1. Get the code
 
@@ -68,7 +68,7 @@ cd quantic_engineering_project_Nov_2026
 macOS and Linux:
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
@@ -77,7 +77,7 @@ pip install -r requirements.txt
 Windows (PowerShell):
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
@@ -93,17 +93,17 @@ cp .env.example .env
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `GROQ_API_KEY` | Yes | Key for the Groq LLM API |
-| `GROQ_MODEL` | Yes | Model name, for example `llama-3.3-70b-versatile` |
-| `LLM_TEMPERATURE` | No | Low value for repeatable answers |
-| `RETRIEVAL_K` | No | Number of chunks to retrieve. Default is 5. |
+| `ANTHROPIC_API_KEY' |	Yes, when AGENT_MODE=real | 
+| `ANTHROPIC_MODEL` | No | Default is claude-sonnet-5 |
+| 'AGENT_MODE' | No  | stub (default, built-in demo answers) or real (live agent) |
+ Warning:  .env.example sets AGENT_MODE=stub, so a local run gives canned demo answers until you set it to real
 
-`app/config.py` reads every key from the environment. The app stops at start with a clear message if a required key is missing. Do not commit `.env`. The `.gitignore` file excludes it.
+`app/config.py` That file reads only AGENT_MODE and the Anthropic keys. The root config.py reads the others.
 
 ### 4. Build the policy index
 
 ```bash
-python -m rag.build_index
+python -m rag.ingest
 ```
 
 This step reads `corpus/` and writes the Chroma index. `CORPUS_GUIDE.md` stays out of the index because it holds test answers.
@@ -139,24 +139,30 @@ curl -X POST http://localhost:8000/chat \
 pytest -q
 ```
 
-The tests check four things:
+The tests checks the following:
 
-1. The app starts and `GET /health` returns success.
-2. MCP tool discovery lists all eight tools.
-3. One MCP tool call returns the expected fields.
-4. `POST /chat` returns an answer, citations, and a trace.
+1. app and /chat contract
+2. MCP discovery and tool calls
+3. confirm flow
+4. decision steps and history
+5. citation fields
+6. RAG chunking and retrieval
+7. evaluation harness
+
+NOTE: the RAG retrieval tests skip if the embedding model cannot download.
+
 
 ## Evaluation
 
-The evaluation set is in `evaluation/eval_set.jsonl`. It has 25 items with gold answers:
+The evaluation set is in `evaluation/gold_qa.json`. It has 26 items with gold answers:
 
 | Category | Items |
 | --- | --- |
-| Single-document policy questions | 7 |
-| Multi-document questions | 5 |
-| Tool-required tasks | 7 |
-| Ambiguous requests | 3 |
-| Out-of-scope requests | 3 |
+| Straightforward | 7 |
+| Multi-document questions | 7 |
+| Tool-requirkng tasks | 4 |
+| Ambiguous requests | 4 |
+| Out-of-scope requests | 4 |
 
 Run the evaluation against a local server:
 
