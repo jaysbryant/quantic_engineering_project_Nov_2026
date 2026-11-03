@@ -45,12 +45,12 @@ flowchart TD
 The system is designed to run within a free tier: one single service, **no paid
 database**, and a local vector index built from the committed corpus at deploy time.
 Secrets are read from the environment, so no paid managed service is required, and the
-project can be completed without paid hosting. The only component that strains a 512 MB
-free instance is the local embedding model; it can be swapped for a lighter ONNX-based
-model (for example `fastembed`) to fit free-tier memory. For the demo we run on a small
-upgraded instance for faster, more reliable responses, but the architecture itself
-remains free-tier-compatible — the LLM uses an API key (an allowed option) and nothing
-else requires paid infrastructure.
+project can be completed without paid hosting. The only component that strained a
+512 MB free instance was the local embedding model, so PR #12 switched it to the
+lighter ONNX-based `fastembed` (`bge-small-en-v1.5`). The deployed service, including
+the demo, runs on Render's free plan (`plan: free` in `render.yaml`). The LLM uses an
+API key (an allowed option), and nothing else requires paid infrastructure. The cost of
+the free plan is cold starts; `deployed.md` covers them.
 
 ### Performance note (persistent MCP connection)
 

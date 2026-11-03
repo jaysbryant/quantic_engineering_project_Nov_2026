@@ -65,7 +65,7 @@ def get_policy_section(doc_id: str, query: str = "") -> Dict[str, Any]:
         "doc_id": doc_id,
         "found": True,
         "sections": [
-            {"section": c.section, "text": c.text,
+            {"doc_id": c.doc_id, "title": c.title, "section": c.section, "text": c.text,
              "snippet": c.snippet or c.text, "citation": c.citation}
             for c in chunks
         ],
@@ -80,7 +80,7 @@ def check_policy_compliance(topic: str, details: str = "") -> Dict[str, Any]:
     return {
         "topic": topic,
         "evidence": [
-            {"doc_id": c.doc_id, "section": c.section, "text": c.text,
+            {"doc_id": c.doc_id, "title": c.title, "section": c.section, "text": c.text,
              "snippet": c.snippet or c.text, "citation": c.citation}
             for c in chunks
         ],
@@ -92,7 +92,7 @@ def check_policy_compliance(topic: str, details: str = "") -> Dict[str, Any]:
 # Mock-data tools
 # --------------------------------------------------------------------------- #
 def lookup_employee_profile(employee_id: str) -> Dict[str, Any]:
-    """Return the mock employee profile for an employee ID (e.g. 'E1001')."""
+    """Return the mock employee profile for an employee ID (e.g. 'GC-1042')."""
     data = _load("employees.json")
     emp = data.get(employee_id.upper())
     if not emp:
@@ -204,7 +204,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "schema": {
             "type": "object",
             "properties": {
-                "doc_id": {"type": "string", "description": "Policy doc ID, e.g. POL-PTO-001."},
+                "doc_id": {"type": "string", "description": "Policy doc ID, e.g. POL-002."},
                 "query": {"type": "string", "description": "Optional focus query."},
             },
             "required": ["doc_id"],
@@ -231,7 +231,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "write": False,
         "schema": {
             "type": "object",
-            "properties": {"employee_id": {"type": "string", "description": "e.g. E1001"}},
+            "properties": {"employee_id": {"type": "string", "description": "e.g. GC-1042"}},
             "required": ["employee_id"],
         },
     },
@@ -242,7 +242,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "write": False,
         "schema": {
             "type": "object",
-            "properties": {"employee_id": {"type": "string", "description": "e.g. E1001"}},
+            "properties": {"employee_id": {"type": "string", "description": "e.g. GC-1042"}},
             "required": ["employee_id"],
         },
     },
@@ -253,7 +253,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "write": False,
         "schema": {
             "type": "object",
-            "properties": {"employee_id": {"type": "string", "description": "e.g. E1001"}},
+            "properties": {"employee_id": {"type": "string", "description": "e.g. GC-1042"}},
             "required": ["employee_id"],
         },
     },

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -26,6 +27,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from config import settings
+
+log = logging.getLogger(__name__)
 
 MAX_AGENT_TURNS = 8
 WRITE_TOOLS = ("create_mock_hr_ticket", "draft_hr_email")
@@ -195,14 +198,17 @@ def _to_anthropic_tools(mcp_tools) -> List[Dict[str, Any]]:
 
 
 def _extract_citations(payload: Any, sink: Dict[str, Dict[str, str]]) -> None:
-    """Walk a tool result and collect any {doc_id, section, citation} into sink."""
+    """Walk a tool result and collect any {doc_id, section, citation, title, snippet}
+    into sink. The first time a citation is seen wins, so repeats don't reorder it."""
     if isinstance(payload, dict):
         if "citation" in payload and "doc_id" in payload:
-            sink[payload["citation"]] = {
+            sink.setdefault(payload["citation"], {
                 "doc_id": payload.get("doc_id", ""),
                 "section": str(payload.get("section", "")),
                 "citation": payload.get("citation", ""),
-            }
+                "title": payload.get("title", ""),
+                "snippet": payload.get("snippet", ""),
+            })
         for v in payload.values():
             _extract_citations(v, sink)
     elif isinstance(payload, list):
@@ -413,13 +419,15 @@ async def run_chat(
 
     if confirming:  # keep the approval so the user can retry
         _pending[session_id] = action
+    # The detail stays in the server log; the client only sees a plain reason.
+    log.error("agent/MCP error after retry", exc_info=last_exc)
     return {
         "answer": "The HR assistant is temporarily unavailable. Please try again in "
                   "a moment.",
         "citations": [],
         "trace": [{"step": 0, "type": "decision",
                    "detail": {"action": "tool_unavailable",
-                              "reason": f"agent/MCP error: {last_exc}"}}],
+                              "reason": "The agent or tool server failed after one retry."}}],
         "tools_used": [],
     }
 
