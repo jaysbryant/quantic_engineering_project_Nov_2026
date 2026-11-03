@@ -132,7 +132,7 @@ me so I can share them with Tanu.
 ** Instructions for creating demo script:
 based on the requirements for a demo in attached document develop a 10-15 minute script for Jay, Peter and Tanu   before you start ask me any clarifying questions you may have.
 ### 2.1.1 What worked/Did not work
-All of the prompts used in Claude.ai for creation of code and documents delivered results as expected.  Had to keep doing human verification of output to ensure desired outcomes.  No significant problems were encountered. 
+All of the prompts used in Claude.ai for creation of code and documents delivered results as expected. Of note is we had to pay for a render.com account to provide enough memory to run the application to get decent response times.  Had to keep doing human verification of output to ensure desired outcomes.  No significant problems were encountered. 
 
 ### 2.2. Tanushree Panigrahy
 
