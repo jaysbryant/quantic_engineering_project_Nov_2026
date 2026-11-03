@@ -179,10 +179,30 @@ than one policy document.
 > Gold answers for the two agentic tasks are provided by Tanu (see
 > `evaluation/` additions).
 
-## 8. Deployment  *(Jay — to add)*
+## 8. Deployment  
 
-> Render service, environment variables, cold-start behavior, health check path.
+> Render service was set up at https://ask-glenn.onrender.com, Compute plan purchased with 0.5 CPU
+512 MB RAM, environment variables were: AGENT_MODE, ANTHROPIC_API_KEY, ANTHROPIC_MODEL - claude-sonnet-5-5, HF_TOKEN, PYTHON_VERSION - 3.12.8 , cold-start behavior was set to uvicorn app.main:app --host 0.0.0.0 --port $PORT , health check path is /.
 
-## 9. CI/CD  *(Jay — to add)*
+## 9. CI/CD  
+
+The pipeline runs in GitHub Actions (`.github/workflows/ci.yml`).
+It starts on each push and each pull request to [main].
+
+The pipeline does these steps in sequence:
+
+1. Install dependencies with `.github/scripts/install_deps.sh` on Python [version].
+2. Run an import check. This step stops the build if a module fails to load.
+3. Run the unit tests with `pytest`.
+4. Run the MCP stdio test. This test starts the MCP server and confirms
+   that the client can find and call each tool.
+5. Deploy to Render through the deploy hook. This step runs only on a
+   push to [main], after all tests pass.
+
+The deploy hook URL is stored in the GitHub secret `[RENDER_DEPLOY_HOOK]`.
+The Anthropic API key stays in the Render environment variables and is
+kept out of the repository.
+
+Deployed app: https://ask-glenn.onrender.com/
 
 > GitHub Actions stages (install → import check → pytest) and the deploy-on-pass gate.
