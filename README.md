@@ -11,7 +11,7 @@ Quantic AI Engineering project, November 2026. Team: Jay, Peter, Tanu.
 | App | https://ask-glenn.onrender.com/ |
 | Health check | https://ask-glenn.onrender.com/health |
 
-> **Cold start.** The app runs on the Render free tier. The service sleeps after 15 minutes with no traffic. The first request after sleep takes about one minute. The page shows a waking message during this time. Later requests are fast. Open the `/health` URL first to wake the service.
+> **Cold start.** The app runs on the Render paid tier. The service sleeps after 15 minutes with no traffic. The first request after sleep takes about one minute. The page shows a waking message during this time. Later requests are fast. Open the `/health` URL first to wake the service.
 
 ## What Glenn does
 
