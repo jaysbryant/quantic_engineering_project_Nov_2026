@@ -49,7 +49,7 @@ paid database**, and a local vector index built from the committed corpus at dep
 time. Secrets are read from the environment. The only component that strained a
 512 MB instance was the local embedding model, so PR #12 switched it to the lighter
 ONNX-based `fastembed` (`bge-small-en-v1.5`). The LLM uses an API key (an allowed
-option).
+option). The app also runs on Render’s free plan (plan: free); the only difference is a cold start of about a minute after 15 minutes idle
 
 ### Performance note (persistent MCP connection)
 
