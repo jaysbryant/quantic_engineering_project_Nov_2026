@@ -5,7 +5,7 @@
 | App | https://ask-glenn.onrender.com |
 | Health | https://ask-glenn.onrender.com/health |
 
-Service: `ask-glenn`, one free Render web service, defined in `render.yaml`.
+Service: `ask-glenn`, one paid Render web service (Starter plan: 0.5 CPU, 512 MB RAM), defined in `render.yaml`.
 Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 Agent mode: `AGENT_MODE=real` (live Anthropic agent).
 
@@ -17,9 +17,9 @@ Agent mode: `AGENT_MODE=real` (live Anthropic agent).
 
 Pushes to other branches and pull requests run the checks but never deploy.
 
-## Cold starts on the free plan
+## Hosting plan
 
-Render's free web services go to sleep after about 15 minutes with no traffic.
-The next request wakes the service, which can take up to a minute. The chat page
-shows a "waking up" message after 5 seconds, so this is expected, not an error.
+The service runs on a paid Render plan, so it does not sleep when idle. The first
+request after a deploy or restart can be slower while the embedding model loads.
+The chat page shows a waiting message if an answer takes more than 5 seconds.
 Before a demo, open the health URL once and wait for `"status": "ok"`.
