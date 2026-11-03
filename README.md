@@ -42,7 +42,7 @@ One Render web service holds the full stack.
 | Mock data | JSON files for employees, PTO, benefits, managers, tickets | `mock_data/` |
 | LLM | Anthropic API, model set by ANTHROPIC_MODEL | Environment variables |
 | Evaluation | 26 items in evaluation/gold_qa.json | `evaluation/` |
-| Tests | 49 tests, which also cover the confirm flow, decision steps, chat history and citations `/chat` smoke test | `tests/` |
+| Tests | 49 tests: app and /chat contract, MCP discovery and calls, confirm flow, decision steps, history, citations, RAG and evaluation harness | `tests/` |
 
 **Note on `mcp_server/`.** The brief names an `mcp/` folder. A top-level `mcp/` folder hides the installed `mcp` SDK and breaks its imports. We use `mcp_server/` as the equivalent folder.
 
@@ -54,7 +54,7 @@ See `design-and-evaluation.md` for design reasons and the architecture diagram.
 
 - Python 3.12
 - Git
-- A Anthropic API key (free tier)
+- An Anthropic API key
 
 ### 1. Get the code
 
@@ -93,12 +93,13 @@ cp .env.example .env
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY' |	Yes, when AGENT_MODE=real | 
+| `ANTHROPIC_API_KEY` | Yes, when AGENT_MODE=real | Key for the agent's LLM |
 | `ANTHROPIC_MODEL` | No | Default is claude-sonnet-5 |
-| 'AGENT_MODE' | No  | stub (default, built-in demo answers) or real (live agent) |
- Warning:  .env.example sets AGENT_MODE=stub, so a local run gives canned demo answers until you set it to real
+| `AGENT_MODE` | No | stub (default, built-in demo answers) or real (live agent) |
 
-`app/config.py` That file reads only AGENT_MODE and the Anthropic keys. The root config.py reads the others.
+Warning:  .env.example sets AGENT_MODE=stub, so a local run gives canned demo answers until you set it to real
+
+`app/config.py` reads only AGENT_MODE and the Anthropic keys. The root `config.py` reads the others.
 
 ### 4. Build the policy index
 
@@ -106,7 +107,7 @@ cp .env.example .env
 python -m rag.ingest
 ```
 
-This step reads `corpus/` and writes the Chroma index. `CORPUS_GUIDE.md` stays out of the index because it holds test answers.
+This step reads `policy_corpus/markdown/` and writes the index to `rag/chroma_index/`. The index also builds by itself on first use. `CORPUS_GUIDE.md` stays out of the index because it holds test answers.
 
 ### 5. Run the app
 
@@ -139,7 +140,7 @@ curl -X POST http://localhost:8000/chat \
 pytest -q
 ```
 
-The tests checks the following:
+The tests check the following:
 
 1. app and /chat contract
 2. MCP discovery and tool calls
@@ -160,29 +161,19 @@ The evaluation set is in `evaluation/gold_qa.json`. It has 26 items with gold an
 | --- | --- |
 | Straightforward | 7 |
 | Multi-document questions | 7 |
-| Tool-requirkng tasks | 4 |
+| Tool-requiring tasks | 4 |
 | Ambiguous requests | 4 |
 | Out-of-scope requests | 4 |
 
-Run the evaluation against a local server:
+Run the evaluation (it calls `rag.retrieve` directly; no server needed):
 
 ```bash
 python -m evaluation.harness
 ```
 
-Run it against the deployed app:
+The harness calls `rag.retrieve` for each item. It records the retrieved chunks and citations, retrieval latency and, with ANTHROPIC_API_KEY set, LLM-judge scores. Results go to `evaluation/results.json`.
 
-```bash
-python evaluation/run_eval.py --base-url https://ask-glenn.onrender.com
-```
-
-The harness calls `rag.retrieve ` for each item. It records the answer, citations, trace, and latency. Results go to `evaluation/results.json`.
-
-Metrics:
-
-reports groundedness and citation accuracy (only with ANTHROPIC_API_KEY set), retrieval latency p50/p95 and the k = 3, 5, 8 ablation
-
-See `design-and-evaluation.md` for the results.
+Metrics: the harness reports groundedness and citation accuracy (only with ANTHROPIC_API_KEY set), retrieval latency p50/p95, and the k = 3, 5, 8 ablation.
 
 ## Deployment
 
@@ -191,9 +182,9 @@ The app runs as one paid web service on Render. `render.yaml` holds the settings
 | Setting | Value |
 | --- | --- |
 | Service name | `ask-glenn` |
-| Build command | `pip install -r requirements.txt && python -m rag.build_index` |
+| Build command | `bash .github/scripts/install_deps.sh && python -m rag.ingest` |
 | Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| Environment variables | `GROQ_API_KEY`, `GROQ_MODEL`, set in the Render dashboard |
+| Environment variables | `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` in the Render dashboard. `render.yaml` sets `AGENT_MODE=real` and `PYTHON_VERSION`. Add `HF_TOKEN` if you use it. |
 
 The build step rebuilds the Chroma index each time. Render free instances lose local files on restart, so the index must come from the committed corpus.
 
@@ -201,11 +192,10 @@ The build step rebuilds the Chroma index each time. Render free instances lose l
 
 GitHub Actions runs `.github/workflows/ci.yml` on each push and pull request:
 
-1. Install install_deps.sh.
+1. Install with `install_deps.sh`.
 2. Import check.
-   
-4. Run `pytest`.
-5. Deploy to Render. This job runs only on `main` and only after all tests pass.
+3. Run `pytest`.
+4. Deploy to Render. This job runs only on `main` and only after all tests pass.
 
 The deploy job calls the Render deploy hook from the `RENDER_DEPLOY_HOOK_URL` GitHub secret. Render auto-deploy is off, so only a passing pipeline deploys.
 
