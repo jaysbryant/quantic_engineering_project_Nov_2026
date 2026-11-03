@@ -35,7 +35,7 @@ flowchart TD
 | Layer | Choice | Why |
 |---|---|---|
 | Agent LLM | Anthropic API, `claude-sonnet-5` | Reliable multi-step tool use. Key read from the environment. |
-| Embeddings | Local `all-MiniLM-L6-v2` (sentence-transformers) | Free, in-process, no embeddings API needed. |
+| Embeddings | Local `bge-small-en-v1.5` (sentence-transformers) | Free, in-process, no embeddings API needed. |
 | Vector store | Chroma, rebuilt from the repo at deploy | Render instances lose local writes on each deploy and restart. |
 | Web framework | FastAPI | Typed `/chat` and `/health`; works cleanly with the MCP Python SDK. |
 | Agent pattern | Manual tool-calling loop (no framework) | Fewer dependencies and full control of the trace. |
