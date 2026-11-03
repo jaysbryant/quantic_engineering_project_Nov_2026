@@ -18,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -31,6 +33,12 @@ from config import settings
 log = logging.getLogger(__name__)
 
 MAX_AGENT_TURNS = 8
+HISTORY_EXCHANGES = 4   # earlier user/assistant pairs sent with each new message
+MAX_SESSIONS = 500      # oldest sessions are dropped first, so memory stays bounded
+DECISION_ACTIONS = ("answer", "clarify", "decline", "escalate")
+_DECISION_RE = re.compile(
+    r"^[ \t]*DECISION:[ \t]*(%s)\b[ \t:\-\u2013\u2014]*(.*?)[ \t]*$" % "|".join(DECISION_ACTIONS),
+    re.IGNORECASE | re.MULTILINE)
 WRITE_TOOLS = ("create_mock_hr_ticket", "draft_hr_email")
 
 SYSTEM_PROMPT = """You are the Geddes and Company HR Assistant, an agent that helps
@@ -69,6 +77,11 @@ Rules:
    user to reply "confirm" to proceed. Never set confirmed=true yourself; the system
    completes the previewed action when the user confirms.
 9. Keep answers concise, specific, and professional.
+10. DECISION LINE: Start your final answer with exactly one line in this form:
+    DECISION: <answer|clarify|decline|escalate> - <short reason>
+    Use clarify for rule 6, decline for rule 5, escalate for rule 7, and answer
+    otherwise (including when you show a confirmation preview). The system removes
+    this line before the user sees your answer and records it in the trace.
 """
 
 
@@ -240,11 +253,23 @@ def _summarize(parsed: Any) -> str:
     return str(parsed)[:160]
 
 
+def _split_decision(text: str) -> tuple[Optional[Dict[str, str]], str]:
+    """Pull the model's DECISION line (rule 10) out of its answer.
+    Returns (decision or None, answer without the line)."""
+    m = _DECISION_RE.search(text)
+    if not m:
+        return None, text
+    decision = {"action": m.group(1).lower(), "reason": m.group(2) or "Not given."}
+    before, after = text[:m.start()].strip(), text[m.end():].strip()
+    return decision, "\n\n".join(part for part in (before, after) if part)
+
+
 class Orchestrator:
     def __init__(self) -> None:
         self.client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
 
-    async def run(self, user_message: str, allow_writes: bool = False) -> AgentResult:
+    async def run(self, user_message: str, allow_writes: bool = False,
+                  history: Optional[List[Dict[str, str]]] = None) -> AgentResult:
         citations: Dict[str, Dict[str, str]] = {}
         trace: List[Dict[str, Any]] = []
         tools_used: List[str] = []
@@ -258,7 +283,7 @@ class Orchestrator:
                           "detail": {"tools_discovered": [t.name for t in mcp_tools]}})
 
             messages: List[Dict[str, Any]] = [
-                {"role": "user", "content": user_message}
+                *(history or []), {"role": "user", "content": user_message}
             ]
             final_text = ""
 
@@ -323,6 +348,11 @@ class Orchestrator:
                     "Please refine the request."
                 )
 
+        decision, final_text = _split_decision(final_text)
+        if decision is not None:
+            step += 1
+            trace.append({"step": step, "type": "decision", "detail": decision})
+
         # The web page shows Confirm/Cancel only when this is the LAST trace step.
         if pending_action is not None:
             trace.append({"step": step + 1, "type": "decision",
@@ -359,6 +389,19 @@ def get_orchestrator() -> Orchestrator:
 # --------------------------------------------------------------------------- #
 _CONFIRM_WORDS = {"confirm", "yes", "yes, confirm", "approve", "approved", "go ahead"}
 _pending: Dict[str, Dict[str, Any]] = {}  # session_id -> {tool, arguments}
+# session_id -> recent user/assistant text, so a reply to a clarifying question keeps
+# its context. Text only: tool calls and results are not replayed.
+_history: "OrderedDict[str, List[Dict[str, str]]]" = OrderedDict()
+
+
+def _remember(session_id: str, prompt: str, answer: str) -> None:
+    if not session_id or not answer:
+        return
+    turns = _history.pop(session_id, [])
+    turns += [{"role": "user", "content": prompt}, {"role": "assistant", "content": answer}]
+    _history[session_id] = turns[-2 * HISTORY_EXCHANGES:]
+    while len(_history) > MAX_SESSIONS:
+        _history.popitem(last=False)
 
 
 def _compose(message: str, employee_id: Optional[str]) -> str:
@@ -409,11 +452,14 @@ async def run_chat(
     for _attempt in range(2):
         try:
             if confirming:
-                return await _complete_pending(session_id, action)
-            result = await orch.run(prompt)
-            if result.pending_action is not None and session_id:
-                _pending[session_id] = result.pending_action
-            return result.to_dict()
+                out = await _complete_pending(session_id, action)
+            else:
+                result = await orch.run(prompt, history=list(_history.get(session_id, [])))
+                if result.pending_action is not None and session_id:
+                    _pending[session_id] = result.pending_action
+                out = result.to_dict()
+            _remember(session_id, prompt, out["answer"])
+            return out
         except Exception as exc:  # noqa: BLE001 - graceful degradation
             last_exc = exc
 
