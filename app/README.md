@@ -1,30 +1,29 @@
 # Ask Glenn web app (service: ask-glenn)
 
-Page title: "Ask Glenn, your company HR agent". Put these in the repo root: `app/`, `tests/`, `requirements-web.txt`, `.env.example`.
-Merge `requirements-web.txt` into the main `requirements.txt`.
+FastAPI app that serves the chat page and the `/chat` and `/health` endpoints. Setup,
+environment variables and deployment are in the root `README.md`.
 
 ## Run locally
-    python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-    pip install -r requirements-web.txt
+    pip install -r requirements.txt          # from the repo root
     uvicorn app.main:app --reload
 Open http://localhost:8000 (chat page) or http://localhost:8000/docs (API test page).
+With `AGENT_MODE=stub` (the default in `.env.example`) the app gives built-in demo
+answers and needs no API key. Set `AGENT_MODE=real` and `ANTHROPIC_API_KEY` to use the
+live agent.
 
 ## Test
     pytest tests/test_app.py
 
 ## Endpoints
-- `GET /health` returns app status, MCP server name (geddes-hr-tools), MCP status, tool count and index chunk count.
-- `POST /chat` takes `{message, employee_id?, session_id?}` and returns `{answer, citations, trace, tools_used, session_id}`.
+- `GET /health` returns app status, MCP server name (`geddes-hr-tools`), MCP status, tool count and index chunk count.
+- `POST /chat` takes `{message, employee_id?, session_id?}` and returns `{answer, citations, trace, tools_used, session_id}`. Each citation has `doc_id`, `section`, `citation`, `title` and `snippet`.
 
-## Connect Tanu's agent
-Set `AGENT_MODE=real`. `app/agent_client.py` then imports `agent.orchestrator` and calls two async functions:
+## How the app reaches the agent
+`app/agent_client.py` is the only bridge. With `AGENT_MODE=real` it calls two async
+functions in `agent.orchestrator`:
 - `run_chat(message, employee_id, session_id) -> {answer, citations, trace, tools_used}`
 - `mcp_status() -> {"connected": bool, "tool_count": int}`
 
-For the index chunk count, Peter's `rag/retrieve.py` can offer `chunk_count() -> int`.
-Render start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-
 ## Notes
-- Write actions: the page shows Confirm and Cancel when the last trace step is `blocked_unconfirmed_write`. Confirm sends the message "confirm" in the same session. The orchestrator must treat that message as the approval.
-- Demo buttons use employee ID GC-1042 when the field is empty. Change `DEMO_ID` in `app/static/index.html` to match Tanu's mock data.
-- The stub answers use sample numbers. Set `AGENT_MODE=real` to switch the stub off.
+- Write actions: the page shows Confirm and Cancel when the last trace step is `blocked_unconfirmed_write`. Confirm sends "confirm" in the same session, and the orchestrator runs exactly the previewed action. Any other message cancels it.
+- Demo buttons: "PTO request" runs as GC-1042 (Dana Okafor) and "Remote work" as GC-1071 (Tomas Weber), the employees in design-and-evaluation.md section 5.

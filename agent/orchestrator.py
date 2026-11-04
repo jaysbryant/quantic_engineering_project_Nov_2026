@@ -17,6 +17,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import re
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -27,7 +30,16 @@ from mcp.client.stdio import stdio_client
 
 from config import settings
 
+log = logging.getLogger(__name__)
+
 MAX_AGENT_TURNS = 8
+HISTORY_EXCHANGES = 4   # earlier user/assistant pairs sent with each new message
+MAX_SESSIONS = 500      # oldest sessions are dropped first, so memory stays bounded
+DECISION_ACTIONS = ("answer", "clarify", "decline", "escalate")
+_DECISION_RE = re.compile(
+    r"^[ \t]*DECISION:[ \t]*(%s)\b[ \t:\-\u2013\u2014]*(.*?)[ \t]*$" % "|".join(DECISION_ACTIONS),
+    re.IGNORECASE | re.MULTILINE)
+WRITE_TOOLS = ("create_mock_hr_ticket", "draft_hr_email")
 
 SYSTEM_PROMPT = """You are the Geddes and Company HR Assistant, an agent that helps
 workers with HR policy and operations questions. Geddes and Company is an AI
@@ -43,7 +55,10 @@ Rules:
 3. TOOL USE / INTENT ROUTING: Decide whether policy retrieval alone is enough or
    whether you also need worker data (lookup_employee_profile, check_pto_balance,
    lookup_benefits_status). Prefer looking up real mock data over guessing. When a
-   question names or implies a specific worker, resolve their profile first.
+   question names or implies a specific worker, resolve their profile first. For
+   policy: use search_policy_documents for a general or multi-topic question,
+   get_policy_section when you know the specific policy (e.g. POL-005), and
+   check_policy_compliance to gather governing evidence before giving a recommendation.
 4. WORKER TYPE: Contractors (worker_type = "contractor") are not eligible for PTO or
    company benefits. Check the profile before answering eligibility questions.
 5. SCOPE: If a question is outside Geddes HR policy (e.g. general legal/tax advice,
@@ -54,10 +69,19 @@ Rules:
 7. ESCALATION: Sensitive matters — harassment, discrimination, safety, threats, or
    anything POL-017 routes to a human — must be escalated to a human HR
    representative via the HR Help Desk. Do not attempt to resolve them.
-8. WRITES / IRREVERSIBLE ACTIONS: Never create a ticket or draft-and-send anything
-   without explicit user confirmation. To create a ticket, first show a preview and
-   ask the user to confirm; only set confirmed=true after they approve.
+8. WRITES / IRREVERSIBLE ACTIONS: draft_hr_email and create_mock_hr_ticket are
+   confirmation-gated. When the user's request implies an action — asking about
+   taking PTO (draft the manager email) or about working remotely from another
+   state (open an HR case) — then in the SAME turn as your answer, PROACTIVELY call
+   the relevant tool with confirmed=false to produce a preview, show it, and ask the
+   user to reply "confirm" to proceed. Never set confirmed=true yourself; the system
+   completes the previewed action when the user confirms.
 9. Keep answers concise, specific, and professional.
+10. DECISION LINE: Start your final answer with exactly one line in this form:
+    DECISION: <answer|clarify|decline|escalate> - <short reason>
+    Use clarify for rule 6, decline for rule 5, escalate for rule 7, and answer
+    otherwise (including when you show a confirmation preview). The system removes
+    this line before the user sees your answer and records it in the trace.
 """
 
 
@@ -67,6 +91,7 @@ class AgentResult:
     citations: List[Dict[str, str]] = field(default_factory=list)
     trace: List[Dict[str, Any]] = field(default_factory=list)
     tools_used: List[str] = field(default_factory=list)
+    pending_action: Optional[Dict[str, Any]] = None  # not part of the /chat response
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -186,14 +211,17 @@ def _to_anthropic_tools(mcp_tools) -> List[Dict[str, Any]]:
 
 
 def _extract_citations(payload: Any, sink: Dict[str, Dict[str, str]]) -> None:
-    """Walk a tool result and collect any {doc_id, section, citation} into sink."""
+    """Walk a tool result and collect any {doc_id, section, citation, title, snippet}
+    into sink. The first time a citation is seen wins, so repeats don't reorder it."""
     if isinstance(payload, dict):
         if "citation" in payload and "doc_id" in payload:
-            sink[payload["citation"]] = {
+            sink.setdefault(payload["citation"], {
                 "doc_id": payload.get("doc_id", ""),
                 "section": str(payload.get("section", "")),
                 "citation": payload.get("citation", ""),
-            }
+                "title": payload.get("title", ""),
+                "snippet": payload.get("snippet", ""),
+            })
         for v in payload.values():
             _extract_citations(v, sink)
     elif isinstance(payload, list):
@@ -225,15 +253,28 @@ def _summarize(parsed: Any) -> str:
     return str(parsed)[:160]
 
 
+def _split_decision(text: str) -> tuple[Optional[Dict[str, str]], str]:
+    """Pull the model's DECISION line (rule 10) out of its answer.
+    Returns (decision or None, answer without the line)."""
+    m = _DECISION_RE.search(text)
+    if not m:
+        return None, text
+    decision = {"action": m.group(1).lower(), "reason": m.group(2) or "Not given."}
+    before, after = text[:m.start()].strip(), text[m.end():].strip()
+    return decision, "\n\n".join(part for part in (before, after) if part)
+
+
 class Orchestrator:
     def __init__(self) -> None:
         self.client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
 
-    async def run(self, user_message: str, allow_writes: bool = False) -> AgentResult:
+    async def run(self, user_message: str, allow_writes: bool = False,
+                  history: Optional[List[Dict[str, str]]] = None) -> AgentResult:
         citations: Dict[str, Dict[str, str]] = {}
         trace: List[Dict[str, Any]] = []
         tools_used: List[str] = []
         step = 0
+        pending_action: Optional[Dict[str, Any]] = None
 
         async with _conn.acquire() as session:
             mcp_tools = (await session.list_tools()).tools
@@ -242,7 +283,7 @@ class Orchestrator:
                           "detail": {"tools_discovered": [t.name for t in mcp_tools]}})
 
             messages: List[Dict[str, Any]] = [
-                {"role": "user", "content": user_message}
+                *(history or []), {"role": "user", "content": user_message}
             ]
             final_text = ""
 
@@ -273,14 +314,8 @@ class Orchestrator:
                     tools_used.append(name)
 
                     # Guardrail: block unconfirmed writes unless caller allows them.
-                    if name == "create_mock_hr_ticket" and args.get("confirmed"):
-                        if not allow_writes:
-                            args["confirmed"] = False
-                            trace.append({"step": step, "type": "decision",
-                                          "detail": {"action": "blocked_unconfirmed_write",
-                                                     "tool": name,
-                                                     "reason": "User confirmation not "
-                                                               "provided; forcing preview."}})
+                    if name in WRITE_TOOLS and args.get("confirmed") and not allow_writes:
+                        args["confirmed"] = False
 
                     trace.append({"step": step, "type": "tool_call",
                                   "detail": {"tool": name, "arguments": args}})
@@ -296,6 +331,10 @@ class Orchestrator:
                     trace.append({"step": step, "type": "tool_result",
                                   "detail": {"tool": name, "summary": _summarize(parsed)}})
 
+                    if name in WRITE_TOOLS and isinstance(parsed, dict) \
+                            and parsed.get("status") == "confirmation_required":
+                        pending_action = {"tool": name, "arguments": args}
+
                     tool_results_content.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -309,8 +348,21 @@ class Orchestrator:
                     "Please refine the request."
                 )
 
+        decision, final_text = _split_decision(final_text)
+        if decision is not None:
+            step += 1
+            trace.append({"step": step, "type": "decision", "detail": decision})
+
+        # The web page shows Confirm/Cancel only when this is the LAST trace step.
+        if pending_action is not None:
+            trace.append({"step": step + 1, "type": "decision",
+                          "detail": {"action": "blocked_unconfirmed_write",
+                                     "tool": pending_action["tool"],
+                                     "reason": "Waiting for the user to confirm."}})
+
         return AgentResult(
             answer=final_text.strip(),
+            pending_action=pending_action,
             citations=list(citations.values()),
             trace=trace,
             tools_used=sorted(set(tools_used)),
@@ -332,22 +384,56 @@ def get_orchestrator() -> Orchestrator:
 #   run_chat(message, employee_id, session_id) -> {answer, citations, trace, tools_used}
 #   mcp_status() -> {connected: bool, tool_count: int}
 # The web app resends the literal message "confirm" in the same session_id to
-# approve a pending write; we re-run the original request with writes allowed.
+# approve a pending write; we then run exactly the action the user previewed, without
+# going back through the LLM, so what was approved is what happens.
 # --------------------------------------------------------------------------- #
 _CONFIRM_WORDS = {"confirm", "yes", "yes, confirm", "approve", "approved", "go ahead"}
-_pending: Dict[str, Dict[str, Any]] = {}  # session_id -> {message, employee_id}
+_pending: Dict[str, Dict[str, Any]] = {}  # session_id -> {tool, arguments}
+# session_id -> recent user/assistant text, so a reply to a clarifying question keeps
+# its context. Text only: tool calls and results are not replayed.
+_history: "OrderedDict[str, List[Dict[str, str]]]" = OrderedDict()
+
+
+def _remember(session_id: str, prompt: str, answer: str) -> None:
+    if not session_id or not answer:
+        return
+    turns = _history.pop(session_id, [])
+    turns += [{"role": "user", "content": prompt}, {"role": "assistant", "content": answer}]
+    _history[session_id] = turns[-2 * HISTORY_EXCHANGES:]
+    while len(_history) > MAX_SESSIONS:
+        _history.popitem(last=False)
 
 
 def _compose(message: str, employee_id: Optional[str]) -> str:
     return f"[Employee ID: {employee_id}]\n{message}" if employee_id else message
 
 
-def _has_block(trace: List[Dict[str, Any]]) -> bool:
-    return any(
-        s.get("type") == "decision"
-        and s.get("detail", {}).get("action") == "blocked_unconfirmed_write"
-        for s in trace
-    )
+def _confirmed_answer(result: Dict[str, Any]) -> str:
+    if result.get("status") == "created":
+        ticket = result["ticket"]
+        return (f"Done. I created mock HR case {ticket['ticket_id']} "
+                f"({ticket['category']}): {ticket['summary']}")
+    if result.get("status") == "draft":
+        return (f"Here is your draft. It has not been sent.\n\nTo: {result['to']}\n"
+                f"Subject: {result['subject']}\n\n{result['body']}")
+    return "I could not complete that action. Please try again or contact the HR Help Desk."
+
+
+async def _complete_pending(session_id: str, action: Dict[str, Any]) -> Dict[str, Any]:
+    tool = action["tool"]
+    arguments = {**action["arguments"], "confirmed": True}
+    async with _conn.acquire() as session:
+        text = _result_to_text(await session.call_tool(tool, arguments))
+    result = json.loads(text)
+    return {
+        "answer": _confirmed_answer(result),
+        "citations": [],
+        "trace": [
+            {"step": 1, "type": "tool_call", "detail": {"tool": tool, "arguments": arguments}},
+            {"step": 1, "type": "tool_result", "detail": {"tool": tool, "summary": _summarize(result)}},
+        ],
+        "tools_used": [tool],
+    }
 
 
 async def run_chat(
@@ -356,38 +442,38 @@ async def run_chat(
     session_id: str = "",
 ) -> Dict[str, Any]:
     orch = get_orchestrator()
-    confirming = bool(session_id) and session_id in _pending \
-        and message.strip().lower() in _CONFIRM_WORDS
-
-    if confirming:
-        ctx = _pending.pop(session_id)
-        prompt = _compose(ctx["message"], ctx["employee_id"]) + \
-            "\n\n[The user has approved the pending action. Proceed and set " \
-            "confirmed=true for the write tool.]"
-        allow_writes = True
-    else:
-        prompt = _compose(message, employee_id)
-        allow_writes = False
+    # Any new message replaces a pending action, so a later "yes" can't approve a stale one.
+    action = _pending.pop(session_id, None) if session_id else None
+    confirming = action is not None and message.strip().lower() in _CONFIRM_WORDS
+    prompt = _compose(message, employee_id)
 
     # One retry on a transient MCP/agent failure, then a graceful message.
     last_exc: Optional[Exception] = None
     for _attempt in range(2):
         try:
-            result = await orch.run(prompt, allow_writes=allow_writes)
-            data = result.to_dict()
-            if not confirming and _has_block(data["trace"]) and session_id:
-                _pending[session_id] = {"message": message, "employee_id": employee_id}
-            return data
+            if confirming:
+                out = await _complete_pending(session_id, action)
+            else:
+                result = await orch.run(prompt, history=list(_history.get(session_id, [])))
+                if result.pending_action is not None and session_id:
+                    _pending[session_id] = result.pending_action
+                out = result.to_dict()
+            _remember(session_id, prompt, out["answer"])
+            return out
         except Exception as exc:  # noqa: BLE001 - graceful degradation
             last_exc = exc
 
+    if confirming:  # keep the approval so the user can retry
+        _pending[session_id] = action
+    # The detail stays in the server log; the client only sees a plain reason.
+    log.error("agent/MCP error after retry", exc_info=last_exc)
     return {
         "answer": "The HR assistant is temporarily unavailable. Please try again in "
                   "a moment.",
         "citations": [],
         "trace": [{"step": 0, "type": "decision",
                    "detail": {"action": "tool_unavailable",
-                              "reason": f"agent/MCP error: {last_exc}"}}],
+                              "reason": "The agent or tool server failed after one retry."}}],
         "tools_used": [],
     }
 

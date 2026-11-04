@@ -55,7 +55,7 @@ h2{font-size:1rem;margin:0 0 8px}
   <section aria-label="Chat">
     <div class="row">
       <label for="emp">Employee ID</label>
-      <input id="emp" type="text" placeholder="GC-1042" maxlength="7" autocomplete="off">
+      <input id="emp" type="text" placeholder="GC-1071" maxlength="7" autocomplete="off">
       <span class="small" id="empHint">Format: GC- and 4 digits</span>
     </div>
     <div class="row">
@@ -81,11 +81,11 @@ const $ = id => document.getElementById(id);
 const log = $("log"), emp = $("emp"), msg = $("msg"), send = $("send");
 const sessionId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())).replace(/-/g, "").slice(0, 32);
 const ID_RE = /^GC-\d{4}$/;
+// Each demo runs as the employee the design doc names for it (section 5).
 const DEMOS = {
-  d1: "Can I take three days of PTO next week?",
-  d2: "Can I work remotely from another state for six weeks?"
+  d1: {id: "GC-1042", text: "Can I take three days of PTO next week?"},
+  d2: {id: "GC-1071", text: "Can I work remotely from another state for six weeks?"}
 };
-const DEMO_ID = "GC-1042";
 
 function add(cls, text) {
   const d = document.createElement("div");
@@ -198,7 +198,7 @@ $("form").addEventListener("submit", e => {
   ask(t, emp.value.trim().toUpperCase());
 });
 for (const k of ["d1", "d2"]) {
-  $(k).addEventListener("click", () => { emp.value = emp.value.trim() || DEMO_ID; ask(DEMOS[k], emp.value.trim().toUpperCase()); });
+  $(k).addEventListener("click", () => { emp.value = DEMOS[k].id; ask(DEMOS[k].text, DEMOS[k].id); });
 }
 </script>
 </body>

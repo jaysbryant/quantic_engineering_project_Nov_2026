@@ -65,7 +65,7 @@ def get_policy_section(doc_id: str, query: str = "") -> Dict[str, Any]:
         "doc_id": doc_id,
         "found": True,
         "sections": [
-            {"section": c.section, "text": c.text,
+            {"doc_id": c.doc_id, "title": c.title, "section": c.section, "text": c.text,
              "snippet": c.snippet or c.text, "citation": c.citation}
             for c in chunks
         ],
@@ -80,7 +80,7 @@ def check_policy_compliance(topic: str, details: str = "") -> Dict[str, Any]:
     return {
         "topic": topic,
         "evidence": [
-            {"doc_id": c.doc_id, "section": c.section, "text": c.text,
+            {"doc_id": c.doc_id, "title": c.title, "section": c.section, "text": c.text,
              "snippet": c.snippet or c.text, "citation": c.citation}
             for c in chunks
         ],
@@ -92,7 +92,7 @@ def check_policy_compliance(topic: str, details: str = "") -> Dict[str, Any]:
 # Mock-data tools
 # --------------------------------------------------------------------------- #
 def lookup_employee_profile(employee_id: str) -> Dict[str, Any]:
-    """Return the mock employee profile for an employee ID (e.g. 'E1001')."""
+    """Return the mock employee profile for an employee ID (e.g. 'GC-1042')."""
     data = _load("employees.json")
     emp = data.get(employee_id.upper())
     if not emp:
@@ -121,8 +121,19 @@ def lookup_benefits_status(employee_id: str) -> Dict[str, Any]:
     return {"found": True, **ben}
 
 
-def draft_hr_email(to_name: str, subject: str, body: str) -> Dict[str, Any]:
-    """Draft (but do NOT send) an HR email for human review."""
+def draft_hr_email(
+    to_name: str, subject: str, body: str, confirmed: bool = False
+) -> Dict[str, Any]:
+    """Draft (but never send) an HR email. Confirmation-gated: without
+    `confirmed=True` it returns a preview for the user to approve; only with
+    `confirmed=True` (after explicit approval) does it return the final draft."""
+    if not confirmed:
+        return {
+            "status": "confirmation_required",
+            "preview": {"to": to_name, "subject": subject, "body": body},
+            "message": "This will prepare an email draft. Re-call with confirmed=true "
+                       "only after the user explicitly approves.",
+        }
     return {
         "status": "draft",
         "to": to_name,
@@ -193,7 +204,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "schema": {
             "type": "object",
             "properties": {
-                "doc_id": {"type": "string", "description": "Policy doc ID, e.g. POL-PTO-001."},
+                "doc_id": {"type": "string", "description": "Policy doc ID, e.g. POL-002."},
                 "query": {"type": "string", "description": "Optional focus query."},
             },
             "required": ["doc_id"],
@@ -220,7 +231,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "write": False,
         "schema": {
             "type": "object",
-            "properties": {"employee_id": {"type": "string", "description": "e.g. E1001"}},
+            "properties": {"employee_id": {"type": "string", "description": "e.g. GC-1042"}},
             "required": ["employee_id"],
         },
     },
@@ -231,7 +242,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "write": False,
         "schema": {
             "type": "object",
-            "properties": {"employee_id": {"type": "string", "description": "e.g. E1001"}},
+            "properties": {"employee_id": {"type": "string", "description": "e.g. GC-1042"}},
             "required": ["employee_id"],
         },
     },
@@ -242,7 +253,7 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "write": False,
         "schema": {
             "type": "object",
-            "properties": {"employee_id": {"type": "string", "description": "e.g. E1001"}},
+            "properties": {"employee_id": {"type": "string", "description": "e.g. GC-1042"}},
             "required": ["employee_id"],
         },
     },
@@ -250,13 +261,15 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "fn": draft_hr_email,
         "description": _clean(draft_hr_email.__doc__),
         "kind": "mock_data",
-        "write": False,
+        "write": True,  # confirmation-gated
         "schema": {
             "type": "object",
             "properties": {
                 "to_name": {"type": "string"},
                 "subject": {"type": "string"},
                 "body": {"type": "string"},
+                "confirmed": {"type": "boolean", "default": False,
+                              "description": "Must be true (post user approval) to return the draft."},
             },
             "required": ["to_name", "subject", "body"],
         },
