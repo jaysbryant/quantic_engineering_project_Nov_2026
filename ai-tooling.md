@@ -149,7 +149,8 @@ All of the prompts used in Claude.ai for creation of code and documents delivere
 - Kept the package as `mcp_server/` because a top-level `mcp/` shadows the installed MCP SDK.
 - Replaced a per-request subprocess (which reloaded the embedding model each call and caused free-tier out-of-memory restarts) with one persistent MCP connection.
 - Fixed a tool that passed only a truncated snippet to the model instead of the full policy text.
-- Pinned CPU-only torch so the free-tier build would not pull the multi-GB GPU wheel.
+- Switched the embeddings from sentence-transformers (which pulled in torch) to fastembed with `bge-small-en-v1.5` (ONNX), because the torch-based model ran the 512 MB free instance out of memory, then removed a leftover torch install step that broke the build (PRs #12 and #13).
+- Concrete example of a correction: after the confirmation gate change in PR #15, Peter's live evaluation showed that typing "confirm" never completed the previewed action (0 of 2 demo workflows), because the pending action was only saved on the old code path. I traced it in the orchestrator and changed it so "confirm" runs exactly the previewed action without another LLM call (PR #16). I also added scripted-LLM tests to CI so it cannot regress.
 
 All AI-generated code in my area was reviewed and tested (pytest + CI) before merge, and the design decisions were my own.
 
