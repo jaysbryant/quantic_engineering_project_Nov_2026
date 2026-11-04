@@ -35,7 +35,7 @@ flowchart TD
 | Layer | Choice | Why |
 |---|---|---|
 | Agent LLM | Anthropic API, `claude-sonnet-5` | Reliable multi-step tool use. Key read from the environment. |
-| Embeddings | Local `bge-small-en-v1.5` (sentence-transformers) | Free, in-process, no embeddings API needed. |
+| Embeddings | Local `bge-small-en-v1.5` (fastembed, ONNX) | Free, in-process, ~150MB footprint (switched from sentence-transformers/MiniLM in PR #12 to fit Render's free-tier memory limit). |
 | Vector store | Chroma, rebuilt from the repo at deploy | Render instances lose local writes on each deploy and restart. |
 | Web framework | FastAPI | Typed `/chat` and `/health`; works cleanly with the MCP Python SDK. |
 | Agent pattern | Manual tool-calling loop (no framework) | Fewer dependencies and full control of the trace. |
@@ -49,7 +49,7 @@ paid database**, and a local vector index built from the committed corpus at dep
 time. Secrets are read from the environment. The only component that strained a
 512 MB instance was the local embedding model, so PR #12 switched it to the lighter
 ONNX-based `fastembed` (`bge-small-en-v1.5`). The LLM uses an API key (an allowed
-option). The app also runs on Render’s free plan (plan: free); the only difference is a cold start of about a minute after 15 minutes idle
+option). The app also runs on Render’s free plan (plan: free); the only difference is a cold start of about a minute after 15 minutes idle.
 
 ### Performance note (persistent MCP connection)
 
@@ -114,16 +114,25 @@ writes a grounded, cited answer.
 
 **The eight tools** (≥1 uses the RAG index, ≥1 uses mock structured data):
 
-| Tool | Kind | Purpose |
-|---|---|---|
-| `search_policy_documents` | RAG | Semantic search; cited snippets + full section text |
-| `get_policy_section` | RAG | Relevant section(s) of one policy by `doc_id` |
-| `check_policy_compliance` | RAG | Governing-policy evidence for a topic (evidence only) |
-| `lookup_employee_profile` | mock | Worker profile by `GC-####` id |
-| `check_pto_balance` | mock | PTO balance in hours (tenure-tiered accrual, caps) |
-| `lookup_benefits_status` | mock | Benefits enrolment |
-| `draft_hr_email` | mock | Draft an HR email — never sends |
-| `create_mock_hr_ticket` | mock (write) | Create a mock HR case — confirmation-gated |
+| Tool | Kind | Arguments (required in **bold**) | Returns |
+|---|---|---|---|
+| `search_policy_documents` | RAG | **`query`**: string; `k`: integer, default 5 | `results[]`: `doc_id`, `title`, `section`, full `text`, display `snippet`, `score`, `citation` |
+| `get_policy_section` | RAG | **`doc_id`**: string, e.g. `POL-002`; `query`: string, optional focus | `found`; `sections[]`: `doc_id`, `title`, `section`, `text`, `snippet`, `citation` |
+| `check_policy_compliance` | RAG | **`topic`**: string; `details`: string | `evidence[]` (same chunk fields) and a note that it is evidence, not a ruling |
+| `lookup_employee_profile` | mock | **`employee_id`**: string, `GC-####` | `found`; `name`, `worker_type`, `role`, `hire_date`, `tenure_years`, `home_state`, `office`, `remote_status`, `manager_name`, `is_people_manager` |
+| `check_pto_balance` | mock | **`employee_id`**: string | `found`; `available_hours`, `accrued_hours`, `used_hours`, `annual_accrual_hours`, `accrual_cap_hours`, `carryover_hours` |
+| `lookup_benefits_status` | mock | **`employee_id`**: string | `found`; `benefits_eligible`, `enrollment_status`, `medical_plan`, `dental`, `vision`, `coverage_tier`, `hsa_enrolled`, `retirement_401k_pct` |
+| `draft_hr_email` | mock write | **`to_name`**, **`subject`**, **`body`**: strings; `confirmed`: boolean, default false | Without confirmation: `status=confirmation_required` and a `preview`. Confirmed: `status=draft`. Never sends. |
+| `create_mock_hr_ticket` | mock write | **`employee_id`**, **`category`**, **`summary`**: strings; `confirmed`: boolean, default false | Without confirmation: `status=confirmation_required` and a `preview`. Confirmed: `status=created` and a `ticket` with an `HR-####` id. |
+
+**Schemas.** Each tool is registered with FastMCP, which builds the JSON input schema
+from the function's type hints (`mcp_server/tools.py`, mirrored in each tool's `schema`
+entry). The agent receives these schemas from `list_tools()` and passes them to the
+Anthropic API as tool definitions, so the model and the server always agree on the
+arguments. For the two write tools the orchestrator also forces `confirmed=false` on
+any call the model makes; only the user's "confirm" completes the previewed action. The mock-data tools return
+`found: false` and a message for an unknown employee ID, so a wrong or missing ID
+degrades into a clarifying question instead of an error.
 
 **Retriever port.** The three RAG tools call a single `retrieve(query, k, doc_filter)
 -> list[Chunk]` behind a port; the real implementation lives in the RAG layer
@@ -178,30 +187,70 @@ than one policy document.
 > Gold answers for the two agentic tasks are provided by Tanu (see
 > `evaluation/` additions).
 
-## 8. Deployment  
+## 8. Deployment
 
-> Render service was set up at https://ask-glenn.onrender.com, Compute plan purchased with 0.5 CPU
-512 MB RAM, environment variables were: AGENT_MODE, ANTHROPIC_API_KEY, ANTHROPIC_MODEL - claude-sonnet-5-5, HF_TOKEN, PYTHON_VERSION - 3.12.8 , cold-start behavior was set to uvicorn app.main:app --host 0.0.0.0 --port $PORT , health check path is /.
+One Render web service, `ask-glenn`, defined in `render.yaml`.
 
-## 9. CI/CD  
+| | |
+|---|---|
+| App | https://ask-glenn.onrender.com |
+| Health | https://ask-glenn.onrender.com/health |
+| Plan | Paid Starter (0.5 CPU, 512 MB RAM). The app is free-tier compatible; see "Hosting plan" in section 1. |
+| Build command | `bash .github/scripts/install_deps.sh && python -m rag.ingest` |
+| Start command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Render health check path | `/` |
 
-The pipeline runs in GitHub Actions (`.github/workflows/ci.yml`).
-It starts on each push and each pull request to [main].
+**Environment variables.**
 
-The pipeline does these steps in sequence:
+| Variable | Where it is set | Purpose |
+|---|---|---|
+| `AGENT_MODE=real` | `render.yaml` | Use the live Anthropic agent, not the built-in stub |
+| `PYTHON_VERSION=3.12.8` | `render.yaml` | Python runtime |
+| `ANTHROPIC_API_KEY` | Render dashboard (secret, never committed) | LLM access |
+| `ANTHROPIC_MODEL` | Render dashboard | Model name; the code defaults to `claude-sonnet-5` |
+| `HF_TOKEN` | Render dashboard (optional) | Avoids download rate limits for the embedding model |
 
-1. Install dependencies with `.github/scripts/install_deps.sh` on Python [version].
-2. Run an import check. This step stops the build if a module fails to load.
-3. Run the unit tests with `pytest`.
-4. Run the MCP stdio test. This test starts the MCP server and confirms
-   that the client can find and call each tool.
-5. Deploy to Render through the deploy hook. This step runs only on a
-   push to [main], after all tests pass.
+**Index at deploy time.** The build step rebuilds the Chroma index from the committed
+corpus. Render instances lose local files on each deploy and restart, so the index is
+never stored outside the repo. No database is needed: mock data is committed JSON.
 
-The deploy hook URL is stored in the GitHub secret `[RENDER_DEPLOY_HOOK]`.
-The Anthropic API key stays in the Render environment variables and is
-kept out of the repository.
+**First request after a deploy or restart.** The first request starts the MCP server
+subprocess and loads the embedding model, so it is slower than later requests, which
+reuse the one open MCP connection. The chat page shows a waiting message if an answer
+takes more than 5 seconds. On Render's free plan the service also sleeps after 15
+minutes idle, and the first request after that takes about a minute.
 
-Deployed app: https://ask-glenn.onrender.com/
+**Why Render checks `/` and people use `/health`.** Render polls its health check
+path every few seconds. `/health` reports app status, MCP connection status, tool count
+and index chunk count, and on a fresh instance its first call has to start the MCP
+server. That once took longer than Render's health-check timeout and caused restart
+loops, so Render polls the static home page instead. `/health` stays available for
+people and the grader.
 
-> GitHub Actions stages (install → import check → pytest) and the deploy-on-pass gate.
+## 9. CI/CD
+
+The pipeline is `.github/workflows/ci.yml` in GitHub Actions. It runs on every push to
+any branch and on every pull request.
+
+**Job `test`** (Ubuntu, Python 3.12, `AGENT_MODE=stub`, so CI needs no API key):
+
+1. Install dependencies with `.github/scripts/install_deps.sh`.
+2. Import check: `python -c "import config, app.main, agent.orchestrator, mcp_server.server, mcp_server.tools"`.
+   The build stops if any module fails to load.
+3. Run `pytest`. The suite includes:
+   - app start tests (`tests/test_app.py`: `/health`, the home page and the `/chat` contract);
+   - the MCP test (`tests/test_mcp_tools.py::test_mcp_stdio_discovery_and_call`), which
+     starts the MCP server over stdio, discovers the tools and calls one. It runs inside
+     pytest, not as a separate step;
+   - the confirm flow, decision steps, session history and citation tests, which drive
+     the real orchestrator and MCP server with a scripted LLM;
+   - RAG chunking and retrieval tests and the evaluation harness tests.
+
+**Job `deploy`** runs only on a push to `main`, and only after `test` passes. It posts
+to the Render deploy hook, whose URL is stored in the GitHub secret
+`RENDER_DEPLOY_HOOK_URL`. The job fails if the secret is missing. Render's own
+auto-deploy is off (`autoDeployTrigger: "off"` in `render.yaml`), so only a passing
+pipeline deploys. Pull requests and other branches run the tests but never deploy.
+
+The Anthropic API key lives only in Render's environment variables and is never in the
+repository.
