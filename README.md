@@ -11,7 +11,7 @@ Quantic AI Engineering project, November 2026. Team: Jay, Peter, Tanu.
 | App | https://ask-glenn.onrender.com/ |
 | Health check | https://ask-glenn.onrender.com/health |
 
-> **Hosting.** The app runs on a paid Render plan (Starter: 0.5 CPU, 512 MB RAM). Paid services do not sleep, so there is no idle cold start. The first request after a deploy or restart can be slower while the embedding model loads. If an answer takes more than 5 seconds, the page shows a waiting message.
+> **Hosting.** The app runs on a paid Render plan (Starter: 0.5 CPU, 512 MB RAM). Paid services do not sleep, so there is no idle cold start. The first request after a deploy or restart can be slower while the embedding model loads. If an answer takes more than 5 seconds, the page shows a waiting message. The app is free-tier compatible: on Render's free plan it sleeps after 15 minutes idle and the first request then takes about a minute. See `deployed.md`.
 
 ## What Glenn does
 

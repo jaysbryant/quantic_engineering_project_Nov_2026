@@ -10,9 +10,10 @@ services:
     autoDeployTrigger: "off"
     buildCommand: bash .github/scripts/install_deps.sh && python -m rag.ingest
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    # Render polls this every few seconds. /health starts the MCP tool server on
-    # every call, which is too slow on a 0.5 CPU instance and caused restart loops,
-    # so Render checks the static home page instead. /health is still there for people.
+    # Render polls this every few seconds. On a fresh instance the first /health call
+    # has to start the MCP server (later calls reuse one open connection), which once
+    # outlasted Render's health-check timeout and caused restart loops, so Render checks
+    # the static home page instead. /health is still there for people and the grader.
     healthCheckPath: /
     envVars:
       - key: PYTHON_VERSION
