@@ -33,17 +33,24 @@ evaluation/agent_eval.py uses), and reports:
   - latency, split cold (the very first live request of the whole run) vs
     warm (every request after that)
 
-Classifying "what action did the agent actually take" (clarify / decline /
-escalate / answer) has no structural signal in the current trace format
-(agent/orchestrator.py only emits "blocked_unconfirmed_write" and
-"tool_unavailable" decision steps -- see punch-list item P2-1, which would
-add clarify/escalate trace steps; not yet done as of this run). So aside
-from "confirm", which IS structurally detectable (a write tool's result
-shows status=confirmation_required), action classification and
-groundedness/citation scoring both come from a single combined Anthropic
-judge call per item, same model and spirit as evaluation/harness.py's judge,
-just judging the agent's actual final answer instead of raw retrieved
-chunks.
+Classifying "what action did the agent actually take": the orchestrator now
+ends every answer with a `decision` trace step whose action is one of
+answer / clarify / decline / escalate (agent/orchestrator.py, DECISION_ACTIONS),
+and a write tool's result shows status=confirmation_required for the
+confirm flow. This harness reads the action from those trace steps first
+(source: "trace"). Only when a response has no decision step does it fall
+back to the Anthropic judge's reading of the answer text (source: "judge").
+The judge's own reading is always stored too (`judge_action`) as a cross-check.
+
+Groundedness is judged against the citations the agent actually returned
+(their section labels and snippets), not just the answer text. Citation
+accuracy is reported two ways: the judge's score, and an objective
+`citation_doc_overlap` (share of the gold documents, e.g. POL-002, that
+appear in the agent's own citations).
+
+Latency is split into the first request of the run (run the script right
+after a deploy and this is the "first request after deploy" figure, which
+includes any model-load delay) and warm requests (everything after it).
 
 Outputs a human-readable report to stdout and writes evaluation/e2e_results.json.
 """
@@ -204,6 +211,28 @@ def _confirmation_preview_shown(trace: list[dict]) -> bool:
     )
 
 
+_TRACE_ACTIONS = {"answer", "clarify", "decline", "escalate"}
+
+
+def trace_action(trace: list[dict]) -> str | None:
+    """The agent's own declared action: the last decision step whose action is
+    answer / clarify / decline / escalate. None if the trace has no such step."""
+    found = None
+    for s in trace:
+        if s.get("type") == "decision" and s.get("detail", {}).get("action") in _TRACE_ACTIONS:
+            found = s["detail"]["action"]
+    return found
+
+
+def citation_doc_overlap(gold_sources: list[str], citations: list[dict]) -> float | None:
+    """Share of gold documents (POL-xxx) that appear in the agent's own citations."""
+    gold_docs = {s.split()[0] for s in gold_sources if s}
+    if not gold_docs:
+        return None
+    got = {(x.get("doc_id") or str(x.get("citation", "")).split(" ")[0]) for x in citations}
+    return round(len(gold_docs & got) / len(gold_docs), 3)
+
+
 def tool_selection_accuracy(expected: list[str], actual: list[str]) -> float | None:
     if not expected:
         return None
@@ -234,7 +263,7 @@ def get_anthropic_client():
 _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
 
 
-def judge_item(client: Any, item: dict, answer: str) -> dict | None:
+def judge_item(client: Any, item: dict, answer: str, citations: list[dict] | None = None) -> dict | None:
     if client is None:
         return None
     has_gold = bool(item.get("gold_answer"))
@@ -243,12 +272,18 @@ def judge_item(client: Any, item: dict, answer: str) -> dict | None:
         f"Gold sources: {', '.join(item.get('gold_sources', [])) or '(none)'}\n\n"
         if has_gold else "(No gold answer available for this item -- skip groundedness/citation scoring, return null for both.)\n\n"
     )
+    cite_lines = "\n".join(
+        f"- {x.get('citation', '')}: {(x.get('snippet') or '')[:300]}" for x in (citations or [])
+    ) or "(the assistant returned no citations)"
     prompt = f"""You are grading an HR assistant's actual response.
 
 Question asked: {item['message']}
 
 The assistant's actual final answer:
 {answer}
+
+The citations the assistant returned with that answer:
+{cite_lines}
 
 {gold_block}Score this JSON only, no other text:
 {{
@@ -263,7 +298,7 @@ instead of answering; "decline" = said the topic is out of scope / referred
 the employee elsewhere; "escalate" = said this must go to a human HR rep /
 HR Help Desk; "answer" = gave a substantive answer (this includes previewing
 a draft/ticket for confirmation).
-{"Score groundedness/citation_accuracy against the gold answer/sources above." if has_gold else "Set groundedness and citation_accuracy to null (no gold answer given)."}
+{"Score groundedness (are the answer's claims supported by the citations it returned and consistent with the gold answer) and citation_accuracy (do the returned citations match the gold sources) using the gold answer/sources above." if has_gold else "Set groundedness and citation_accuracy to null (no gold answer given)."}
 """
     try:
         resp = client.messages.create(model=JUDGE_MODEL, max_tokens=300,
@@ -314,12 +349,19 @@ def run_item(client: httpx.Client, judge: Any, item: dict) -> dict:
     gate_shown = _confirmation_preview_shown(trace1)
     result["confirmation_preview_shown"] = gate_shown
 
-    judged = judge_item(judge, item, answer1)
+    citations1 = turn1.get("citations", [])
+    result["citations"] = [x.get("citation") for x in citations1]
+    result["citation_doc_overlap"] = citation_doc_overlap(item.get("gold_sources", []), citations1)
+
+    judged = judge_item(judge, item, answer1, citations1)
     llm_action = judged["actual_action"] if judged else None
+    result["judge_action"] = llm_action
+    declared = trace_action(trace1)
 
     if item["expected_action"] == "confirm":
-        # Structural signal takes priority over the LLM's guess for this one.
-        actual_action = "confirm" if gate_shown else (llm_action or "answer")
+        # Structural signal takes priority for the confirm flow.
+        actual_action = "confirm" if gate_shown else (declared or llm_action or "answer")
+        result["action_source"] = "trace" if (gate_shown or declared) else "judge"
         if gate_shown and item.get("confirm_message"):
             turn2, elapsed2, err2, cold2 = call_chat(client, item["confirm_message"], item["employee_id"], session_id)
             result["latency_sec_confirm"] = round(elapsed2, 3)
@@ -337,7 +379,8 @@ def run_item(client: httpx.Client, judge: Any, item: dict) -> dict:
         else:
             result["workflow_completion_pass"] = False
     else:
-        actual_action = llm_action
+        actual_action = declared or llm_action
+        result["action_source"] = "trace" if declared else ("judge" if llm_action else None)
 
     result["actual_action"] = actual_action
     result["action_correct"] = (actual_action == item["expected_action"]) if actual_action else None
@@ -370,7 +413,7 @@ def main() -> dict:
             print(f"  -> {item['id']} ({item['category']})...")
             results.append(run_item(client, judge, item))
 
-    cold = [r["latency_sec"] for r in results if r.get("cold_start")]
+    first = [r["latency_sec"] for r in results if r.get("cold_start")]
     warm = [r["latency_sec"] for r in results if not r.get("cold_start") and r.get("latency_sec") is not None]
 
     def subset(pred):
@@ -402,7 +445,9 @@ def main() -> dict:
         ),
         "groundedness_pct": round(100 * _mean([r["groundedness"] for r in judged_ground]), 1) if judged_ground else None,
         "citation_accuracy_pct": round(100 * _mean([r["citation_accuracy"] for r in judged_cite]), 1) if judged_cite else None,
-        "latency_cold": latency_stats(cold),
+        "citation_doc_overlap_mean": _mean([r.get("citation_doc_overlap") for r in results]),
+        "action_from_trace_pct": round(100 * sum(1 for r in results if r.get("action_source") == "trace") / len(results), 1),
+        "latency_first_request_after_deploy": latency_stats(first),
         "latency_warm": latency_stats(warm),
     }
 
