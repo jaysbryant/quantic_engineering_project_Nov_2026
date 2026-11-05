@@ -6,7 +6,7 @@
 
 ## 1. Project-level tooling
 
-The team used two AI tools from Anthropic. Jay and Tanu coded with Claude Code and Peter used the Claude chat app. Jay also used Claude.ai for planning and content.
+The team used two AI tools from Anthropic. All three team members coded with Claude Code. Jay also used Claude.ai for planning and content
 
 | Tool | Who used it | What we used it for |
 | --- | --- | --- |
