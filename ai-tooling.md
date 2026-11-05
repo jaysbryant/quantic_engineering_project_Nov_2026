@@ -6,6 +6,45 @@
 
 ## 1. Project-level tooling
 
+The team used two AI tools from Anthropic. Jay and Tanu coded with Claude Code and Peter used the Claude chat app. Jay also used Claude.ai for planning and content.
+
+| Tool | Who used it | What we used it for |
+| --- | --- | --- |
+| Claude.ai | Jay | Project plan and weekly deliverables (Oct 11 to Nov 13, 2026), team task assignments, the 17-policy Geddes and Company corpus in Markdown and PDF, the first build of the Ask Glenn web app, and the demo script |
+| Claude Code | Jay, Tanu | Code in each workstream: Render deployment and GitHub Actions (Jay); mock data, the MCP server and its 8 tools, the agent orchestrator and integration (Tanu) |
+| Claude (chat app) | Peter | The RAG layer and the evaluation harnesses |
+
+The agent also uses Anthropic at run time. The orchestrator calls the Anthropic API (team decision, Oct 17), and `ANTHROPIC_MODEL` sets the model.
+
+### How the team worked with AI
+
+- **Contracts first.** Before the build, Tanu wrote `agent_layer_interface_spec.md` for the Oct 11 kickoff. It froze the 8 MCP tool schemas, the retriever interface (from Peter by Oct 20) and the trace format (for Jay's UI). Each person then asked Claude to build against these contracts. Later changes needed team agreement.
+- **Stubs for parallel work.** A stub retriever let the agent run before the real index existed. A stub agent (`AGENT_MODE=stub`) let the web app and its tests run before the real agent was ready.
+- **Fixed rules in prompts.** Prompts for Claude Code included rules that the AI must not break. For example, the deployment prompt said: use the Anthropic API only, keep the MCP package at `mcp_server/`, edit only your own folders, work on a feature branch, and never push to `main`.
+- **Pull requests and review.** Work reached `main` through pull requests. Tanu reviewed and merged the work of all three workstreams.
+- **CI as the gate.** GitHub Actions runs the import check and `pytest` on each push and pull request. Render deploys only after all tests pass on `main`.
+
+### What worked and what did not
+
+**What worked**
+
+- The frozen interface spec let three people build at the same time with no collisions.
+- The stubs made the agent and the web app work end to end before the RAG index was ready.
+- Claude was fast and consistent at scaffolding code that matched the spec.
+- Clear prompts with fixed rules kept the AI inside decisions the team had already made.
+
+**What did not work, and how we fixed it**
+
+- **Wrong LLM provider.** The AI suggested Groq or Ollama. We reverted to the agreed Anthropic API.
+- **Package name.** A top-level `mcp/` folder hid the installed MCP SDK. We kept the package as `mcp_server/`.
+- **Memory on a 512 MB instance.** A per-request MCP subprocess reloaded the embedding model on each call and caused out-of-memory restarts. We changed to one persistent MCP connection. The torch-based embedding model also ran the instance out of memory, so we switched to fastembed with `bge-small-en-v1.5` (ONNX) and removed a leftover torch install step (PRs #12 and #13). Jay also had to correct memory settings that the AI gave. We moved to a paid Render Starter plan to get enough memory and good response times. The app stays free-tier compatible.
+- **Truncated policy text.** One tool sent only a short snippet to the model. We changed it to send the full chunk text.
+- **Confirm step.** After the confirmation gate change in PR #15, Peter's live evaluation showed that "confirm" did not complete the previewed action (0 of 2 demo workflows). Tanu fixed the orchestrator so "confirm" runs exactly the previewed action (PR #16), and added scripted-LLM tests to CI.
+
+### Human review
+
+A team member reviewed, tested and, where necessary, corrected all AI-generated code and documents before merge. Tests run in `pytest` and in CI on each push. The team made all design decisions and is responsible for the correctness and security of the submitted work.
+
 ## 2. Individual contributions
 
 ### 2.1 Jay Bryant
@@ -156,4 +195,16 @@ All AI-generated code in my area was reviewed and tested (pytest + CI) before me
 
 ### 2.3 Peter Wong
 
+**Tool:** Claude (chat app), used as an engineering pair for the RAG layer and all of the project's evaluation.
 
+**My workstream:** `rag/` (heading-aware ingestion, the Chroma index, `retrieve()` against the frozen interface spec) and `evaluation/` (the 28-item gold Q&A set, and three evaluation harnesses: retrieval-only, live-agent, and the unified end-to-end run covering tool-selection, workflow completion, clarify/escalation/decline accuracy, action-safety and latency). Also cleaned up a config/docs mismatch between `rag/config.py` and the root `config.py`/`.env.example`, and added the evaluation run commands to `README.md`.
+
+**How I used it.** Built the RAG layer and both the retrieval harness and the gold set from the policy corpus and the interface spec, then kept iterating: every time a live evaluation run surfaced something unexpected, I had it trace through the actual code (not just assume) before reporting anything back to the team.
+
+**What worked well.** Fast to stand up a working RAG pipeline and a real evaluation harness from scratch; good at tracing an unexpected result back to the exact line of code responsible, for example finding the precise reason typing "confirm" did not complete the previewed action in `agent/orchestrator.py` (`_has_block()` not recognizing the new confirmation-preview path) by reading the actual diff rather than guessing. Tanu fixed it in PR #16.
+
+**What needed human oversight / correction (reviewed before trusting or reporting):**
+- My own first live-agent evaluation run misreported a "safety regression" (action-safety dropped to 50%) because the check only looked at whether a write tool's *name* appeared in the response, not whether it actually completed. Caught this before telling the team anything was broken, fixed the check, and confirmed real behavior was safe the whole time.
+- Repeatedly checked team planning docs (the tech-stack map, `.env.example`, `config.py`) against the actual merged code rather than trusting them, since they went stale more than once as the embedding model and settings changed.
+- The evaluation harnesses need real internet access (to download the embedding model, and to reach the live deployed URL) that an AI agent's own sandboxed environment doesn't have; actual evaluation runs were executed on my own machine, not inside the assistant's sandbox.
+- Verified git/GitHub steps (tokens, pull requests) by hand at every step rather than letting them run unconfirmed, since I was new to the workflow.

@@ -22,7 +22,10 @@ EXPECTED_CATEGORIES = {
     "tool_requiring",
     "ambiguous",
     "out_of_scope",
+    "escalation",
 }
+
+VALID_ACTIONS = {"answer", "clarify", "decline", "escalate", "confirm"}
 
 
 def _fake_chunk(doc_id: str = "POL-002", section_number: str = "3.1") -> Chunk:
@@ -56,6 +59,16 @@ def test_gold_qa_loads_and_spans_all_categories():
         assert item["question"].strip()
         assert item["gold_answer"].strip()
         assert isinstance(item["gold_sources"], list)
+
+
+def test_gold_qa_items_carry_expected_tools_and_action_for_e2e_eval():
+    """Every gold item has the fields evaluation/e2e_eval.py scores against."""
+    for item in harness.load_gold_qa():
+        assert item["expected_action"] in VALID_ACTIONS, item["id"]
+        assert isinstance(item["expected_tools"], list), item["id"]
+        if item["expected_action"] == "confirm":
+            assert item.get("confirm_message"), item["id"]
+            assert item.get("expected_tool_after_confirm"), item["id"]
 
 
 def test_gold_doc_ids_parses_citation_strings():

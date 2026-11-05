@@ -41,8 +41,8 @@ One Render web service holds the full stack.
 | Policy corpus | 17 policy files in Markdown and PDF | `policy_corpus/markdown/ and policy_corpus/pdf/` |
 | Mock data | JSON files for employees, PTO, benefits, managers, tickets | `mock_data/` |
 | LLM | Anthropic API, model set by ANTHROPIC_MODEL | Environment variables |
-| Evaluation | 26 items in evaluation/gold_qa.json | `evaluation/` |
-| Tests | 49 tests: app and /chat contract, MCP discovery and calls, confirm flow, decision steps, history, citations, RAG and evaluation harness | `tests/` |
+| Evaluation | 28 items in evaluation/gold_qa.json, plus 8 live-agent scenarios in evaluation/agent_scenarios.json | `evaluation/` |
+| Tests | 55 tests: app and /chat contract, MCP discovery and calls, confirm flow, decision steps, history, citations, RAG and evaluation harness | `tests/` |
 
 **Note on `mcp_server/`.** The brief names an `mcp/` folder. A top-level `mcp/` folder hides the installed `mcp` SDK and breaks its imports. We use `mcp_server/` as the equivalent folder.
 
@@ -155,7 +155,7 @@ NOTE: the RAG retrieval tests skip if the embedding model cannot download.
 
 ## Evaluation
 
-The evaluation set is in `evaluation/gold_qa.json`. It has 26 items with gold answers:
+The evaluation set is in `evaluation/gold_qa.json`. It has 28 items with gold answers and, for the agent run, `expected_tools` and `expected_action`:
 
 | Category | Items |
 | --- | --- |
@@ -164,6 +164,7 @@ The evaluation set is in `evaluation/gold_qa.json`. It has 26 items with gold an
 | Tool-requiring tasks | 4 |
 | Ambiguous requests | 4 |
 | Out-of-scope requests | 4 |
+| Escalation (harassment, safety) | 2 |
 
 Run the evaluation (it calls `rag.retrieve` directly; no server needed):
 
@@ -174,6 +175,18 @@ python -m evaluation.harness
 The harness calls `rag.retrieve` for each item. It records the retrieved chunks and citations, retrieval latency and, with ANTHROPIC_API_KEY set, LLM-judge scores. Results go to `evaluation/results.json`.
 
 Metrics: the harness reports groundedness and citation accuracy (only with ANTHROPIC_API_KEY set), retrieval latency p50/p95, and the k = 3, 5, 8 ablation.
+
+### End-to-end agent evaluation
+
+`evaluation/e2e_eval.py` sends all 28 gold items plus the 8 scenarios in `evaluation/agent_scenarios.json` (the two demo tasks and six edge cases) through the live `/chat` endpoint. It needs network access and `ANTHROPIC_API_KEY` for the judge:
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+export AGENT_BASE_URL=https://ask-glenn.onrender.com   # optional, this is the default
+python -m evaluation.e2e_eval
+```
+
+It reports tool-selection accuracy, workflow completion, clarify, escalation and decline accuracy, action-safety pass rate, groundedness and citation accuracy of the final answer, and latency for the first request after a deploy versus warm requests. Raw results go to `evaluation/e2e_results.json`. The results table is in `design-and-evaluation.md`, section 7.
 
 ## Deployment
 

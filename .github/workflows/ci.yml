@@ -13,6 +13,9 @@ jobs:
     env:
       # Tests run against the built-in stub agent, so CI needs no Anthropic key.
       AGENT_MODE: stub
+      # Fixed, cacheable location for fastembed's ONNX model download
+      # (P2-6: avoid re-downloading bge-small-en-v1.5 on every CI run).
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed_cache
     steps:
       - uses: actions/checkout@v5
 
@@ -20,6 +23,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.fastembed_cache
+          key: fastembed-bge-small-en-v1.5-v1
 
       - name: Install requirements
         run: bash .github/scripts/install_deps.sh

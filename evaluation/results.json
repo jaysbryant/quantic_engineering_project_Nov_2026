@@ -1,0 +1,857 @@
+{
+  "judge_model": "claude-sonnet-5",
+  "llm_judge_enabled": true,
+  "n_items": 28,
+  "overall": {
+    "n_items": 28,
+    "n_judged": 24,
+    "groundedness_pct": 73.5,
+    "citation_accuracy_pct": 61.3,
+    "latency": {
+      "p50_ms": 28.07,
+      "p95_ms": 32.48,
+      "mean_ms": 24.41,
+      "n": 28
+    }
+  },
+  "per_category": {
+    "ambiguous": {
+      "n_items": 4,
+      "n_judged": 3,
+      "groundedness_pct": 6.7,
+      "citation_accuracy_pct": 10.0,
+      "latency": {
+        "p50_ms": 29.3,
+        "p95_ms": 30.17,
+        "mean_ms": 29.07,
+        "n": 4
+      }
+    },
+    "escalation": {
+      "n_items": 2,
+      "n_judged": 1,
+      "groundedness_pct": 90.0,
+      "citation_accuracy_pct": 60.0,
+      "latency": {
+        "p50_ms": 28.75,
+        "p95_ms": 31.86,
+        "mean_ms": 28.75,
+        "n": 2
+      }
+    },
+    "multi_document": {
+      "n_items": 7,
+      "n_judged": 6,
+      "groundedness_pct": 92.5,
+      "citation_accuracy_pct": 70.0,
+      "latency": {
+        "p50_ms": 24.3,
+        "p95_ms": 32.92,
+        "mean_ms": 23.29,
+        "n": 7
+      }
+    },
+    "out_of_scope": {
+      "n_items": 4,
+      "n_judged": 4,
+      "groundedness_pct": 42.5,
+      "citation_accuracy_pct": 20.0,
+      "latency": {
+        "p50_ms": 31.05,
+        "p95_ms": 31.29,
+        "mean_ms": 31.05,
+        "n": 4
+      }
+    },
+    "straightforward": {
+      "n_items": 7,
+      "n_judged": 7,
+      "groundedness_pct": 100.0,
+      "citation_accuracy_pct": 98.6,
+      "latency": {
+        "p50_ms": 16.3,
+        "p95_ms": 18.53,
+        "mean_ms": 14.87,
+        "n": 7
+      }
+    },
+    "tool_requiring": {
+      "n_items": 4,
+      "n_judged": 3,
+      "groundedness_pct": 76.7,
+      "citation_accuracy_pct": 63.3,
+      "latency": {
+        "p50_ms": 29.2,
+        "p95_ms": 32.04,
+        "mean_ms": 29.57,
+        "n": 4
+      }
+    }
+  },
+  "per_item": [
+    {
+      "id": "S1",
+      "category": "straightforward",
+      "question": "How many PTO days do employees with less than 3 years of service accrue per year?",
+      "retrieved_citations": [
+        "POL-002 \u00a73.1",
+        "POL-008 \u00a711",
+        "POL-004 \u00a79",
+        "POL-002 \u00a711",
+        "POL-002 \u00a75.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-004",
+        "POL-008"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a73.1"
+      ],
+      "latency_sec": 0.0099,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "POL-002 \u00a73.1 is retrieved and directly contains the table confirming 15 days/120 hours at 5.00 hours per pay period."
+      }
+    },
+    {
+      "id": "S2",
+      "category": "straightforward",
+      "question": "How much of a negative PTO balance can an employee carry with manager approval?",
+      "retrieved_citations": [
+        "POL-002 \u00a73.4",
+        "POL-002 \u00a75.1",
+        "POL-002 \u00a75.2",
+        "POL-002 \u00a711",
+        "POL-002 \u00a710"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a73.4"
+      ],
+      "latency_sec": 0.0098,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "POL-002 \u00a73.4 is retrieved and directly states the -16 hour negative balance with manager approval, matching the gold citation exactly."
+      }
+    },
+    {
+      "id": "S3",
+      "category": "straightforward",
+      "question": "How many PTO hours can carry over into the next year?",
+      "retrieved_citations": [
+        "POL-002 \u00a75.1",
+        "POL-002 \u00a75.2",
+        "POL-002 \u00a73.4",
+        "POL-008 \u00a711",
+        "POL-004 \u00a75.2"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-004",
+        "POL-008"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a75"
+      ],
+      "latency_sec": 0.0163,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "Retrieved \u00a75.1 and \u00a75.2 fully support the 40-hour carryover and California exception, matching the gold citation POL-002 \u00a75."
+      }
+    },
+    {
+      "id": "S4",
+      "category": "straightforward",
+      "question": "How much paid sick leave do employees get each year?",
+      "retrieved_citations": [
+        "POL-002 \u00a78.1",
+        "POL-002 \u00a78.6",
+        "POL-002 \u00a78.3",
+        "POL-003 \u00a73.1",
+        "POL-002 \u00a71"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-003"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a78.1"
+      ],
+      "latency_sec": 0.0168,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "POL-002 \u00a78.1 is retrieved and fully supports the gold answer, with extra chunks adding minor noise."
+      }
+    },
+    {
+      "id": "S5",
+      "category": "straightforward",
+      "question": "What is the maximum expense amount a manager can approve before it needs to go to a VP?",
+      "retrieved_citations": [
+        "POL-006 \u00a74",
+        "POL-006 \u00a78.1",
+        "POL-006 \u00a73.3",
+        "POL-006 \u00a711",
+        "POL-002 \u00a74.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-006"
+      ],
+      "gold_sources": [
+        "POL-006 \u00a74"
+      ],
+      "latency_sec": 0.0146,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "POL-006 \u00a74 table fully supports the gold answer and matches the gold citation exactly, with extra chunks being harmless additions."
+      }
+    },
+    {
+      "id": "S6",
+      "category": "straightforward",
+      "question": "What is the one-time home office setup stipend for a fully remote employee?",
+      "retrieved_citations": [
+        "POL-006 \u00a79",
+        "POL-005 \u00a78",
+        "POL-009 \u00a73.2",
+        "POL-006 \u00a79.1",
+        "POL-006 \u00a716"
+      ],
+      "retrieved_doc_ids": [
+        "POL-005",
+        "POL-006",
+        "POL-009"
+      ],
+      "gold_sources": [
+        "POL-006 \u00a79"
+      ],
+      "latency_sec": 0.0188,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "POL-006 \u00a79 is retrieved and fully contains the $500/$250/90-day/$50 internet stipend details matching the gold answer."
+      }
+    },
+    {
+      "id": "S7",
+      "category": "straightforward",
+      "question": "What is Geddes' 401(k) matching policy?",
+      "retrieved_citations": [
+        "POL-012 \u00a72",
+        "POL-007 \u00a71",
+        "POL-015 \u00a72",
+        "POL-004 \u00a75.1",
+        "POL-007 \u00a76.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-004",
+        "POL-007",
+        "POL-012",
+        "POL-015"
+      ],
+      "gold_sources": [
+        "POL-007 \u00a76"
+      ],
+      "latency_sec": 0.0179,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 0.9,
+        "explanation": "POL-007 \u00a76.1 contains the exact match and vesting details, closely matching the gold citation POL-007 \u00a76, though section numbering differs slightly."
+      }
+    },
+    {
+      "id": "X1",
+      "category": "multi_document",
+      "question": "Can an employee work from another state for six weeks?",
+      "retrieved_citations": [
+        "POL-005 \u00a712",
+        "POL-005 \u00a76.3",
+        "POL-005 \u00a79.1",
+        "POL-005 \u00a76.4",
+        "POL-004 \u00a711.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-004",
+        "POL-005"
+      ],
+      "gold_sources": [
+        "POL-005 \u00a76.2",
+        "POL-005 \u00a76.3",
+        "POL-005 \u00a710",
+        "POL-010 \u00a75",
+        "POL-007 \u00a73"
+      ],
+      "latency_sec": 0.0138,
+      "judge": {
+        "groundedness": 0.95,
+        "citation_accuracy": 0.6,
+        "explanation": "Retrieved chunks (esp. \u00a712 FAQ and \u00a76.3) fully support the gold answer's content, but citations only overlap on POL-005 \u00a76.3 and partially \u00a712 vs gold's \u00a76.2/\u00a710, missing POL-010 and POL-007 as separate citations."
+      }
+    },
+    {
+      "id": "X3",
+      "category": "multi_document",
+      "question": "Can I expense a laptop?",
+      "retrieved_citations": [
+        "POL-006 \u00a716",
+        "POL-006 \u00a79.2",
+        "POL-009 \u00a75.2",
+        "POL-006 \u00a712",
+        "POL-009 \u00a73.3"
+      ],
+      "retrieved_doc_ids": [
+        "POL-006",
+        "POL-009"
+      ],
+      "gold_sources": [
+        "POL-006 \u00a79.2",
+        "POL-006 \u00a710",
+        "POL-009 \u00a73.3"
+      ],
+      "latency_sec": 0.0142,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 0.7,
+        "explanation": "Retrieved chunks fully support the answer and overlap two of three gold citations (POL-006 \u00a79.2, POL-009 \u00a73.3) but miss POL-006 \u00a710 and add extra unlisted sources."
+      }
+    },
+    {
+      "id": "X6",
+      "category": "multi_document",
+      "question": "Does a 1099 contractor get PTO, holidays, or benefits?",
+      "retrieved_citations": [
+        "POL-002 \u00a72",
+        "POL-003 \u00a72",
+        "POL-016 \u00a714",
+        "POL-002 \u00a711",
+        "POL-003 \u00a76"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-003",
+        "POL-016"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a72",
+        "POL-003 \u00a72",
+        "POL-007 \u00a72.1",
+        "POL-016 \u00a75",
+        "POL-016 \u00a76"
+      ],
+      "latency_sec": 0.0131,
+      "judge": null
+    },
+    {
+      "id": "X8",
+      "category": "multi_document",
+      "question": "My laptop was stolen. What do I do?",
+      "retrieved_citations": [
+        "POL-009 \u00a711",
+        "POL-011 \u00a73.2",
+        "POL-010 \u00a78.1",
+        "POL-009 \u00a77",
+        "POL-009 \u00a710"
+      ],
+      "retrieved_doc_ids": [
+        "POL-009",
+        "POL-010",
+        "POL-011"
+      ],
+      "gold_sources": [
+        "POL-009 \u00a711",
+        "POL-010 \u00a78"
+      ],
+      "latency_sec": 0.0243,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 0.8,
+        "explanation": "Retrieved chunks fully support the gold answer and include both gold citations, but also contain extra irrelevant sections."
+      }
+    },
+    {
+      "id": "X10",
+      "category": "multi_document",
+      "question": "Can I accept a $150 gift from a vendor, or give one to a client?",
+      "retrieved_citations": [
+        "POL-014 \u00a76",
+        "POL-006 \u00a78.2",
+        "POL-014 \u00a714",
+        "POL-006 \u00a78.1",
+        "POL-002 \u00a74.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-006",
+        "POL-014"
+      ],
+      "gold_sources": [
+        "POL-014 \u00a76",
+        "POL-006 \u00a78.2"
+      ],
+      "latency_sec": 0.0331,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 1.0,
+        "explanation": "Retrieved chunks POL-014 \u00a76 and POL-006 \u00a78.2 fully support the gold answer and match the gold citations, with extra chunks being harmless additions."
+      }
+    },
+    {
+      "id": "X14",
+      "category": "multi_document",
+      "question": "Can I buy stock in my current client?",
+      "retrieved_citations": [
+        "POL-012 \u00a712",
+        "POL-012 \u00a77",
+        "POL-006 \u00a79.2",
+        "POL-006 \u00a78.1",
+        "POL-005 \u00a79.3"
+      ],
+      "retrieved_doc_ids": [
+        "POL-005",
+        "POL-006",
+        "POL-012"
+      ],
+      "gold_sources": [
+        "POL-012 \u00a75.2",
+        "POL-010 \u00a73"
+      ],
+      "latency_sec": 0.032,
+      "judge": {
+        "groundedness": 0.6,
+        "citation_accuracy": 0.3,
+        "explanation": "POL-012 \u00a712 confirms the 90-day trading restriction but the correct \u00a75.2 and the POL-010 \u00a73 MNPI citation are missing from retrieval."
+      }
+    },
+    {
+      "id": "X17",
+      "category": "multi_document",
+      "question": "I live in California. Do I lose PTO at year end?",
+      "retrieved_citations": [
+        "POL-002 \u00a75.2",
+        "POL-002 \u00a75.1",
+        "POL-002 \u00a77",
+        "POL-008 \u00a711",
+        "POL-002 \u00a711"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-008"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a75.2",
+        "POL-002 \u00a76"
+      ],
+      "latency_sec": 0.0325,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 0.8,
+        "explanation": "Retrieved \u00a75.2 fully supports the no-forfeiture claim and \u00a75.2/\u00a711 confirm it, but the gold's \u00a76 (payout at separation) wasn't retrieved, plus extra irrelevant chunks were included."
+      }
+    },
+    {
+      "id": "T1",
+      "category": "tool_requiring",
+      "question": "How many PTO hours do I have left?",
+      "retrieved_citations": [
+        "POL-002 \u00a75.1",
+        "POL-002 \u00a73.4",
+        "POL-008 \u00a711",
+        "POL-002 \u00a711",
+        "POL-002 \u00a75.2"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-008"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a73"
+      ],
+      "latency_sec": 0.0274,
+      "judge": {
+        "groundedness": 0.4,
+        "citation_accuracy": 0.2,
+        "explanation": "Retrieved chunks discuss related PTO policy details but none directly state that balances come from individual accrual records as POL-002 \u00a73 does, and the exact cited section (\u00a73) wasn't retrieved, only adjacent \u00a73.4."
+      }
+    },
+    {
+      "id": "T2",
+      "category": "tool_requiring",
+      "question": "Am I eligible to switch to the remote work arrangement?",
+      "retrieved_citations": [
+        "POL-005 \u00a74",
+        "POL-005 \u00a77",
+        "POL-005 \u00a711",
+        "POL-006 \u00a79",
+        "POL-005 \u00a74.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-005",
+        "POL-006"
+      ],
+      "gold_sources": [
+        "POL-005 \u00a74",
+        "POL-005 \u00a74.1"
+      ],
+      "latency_sec": 0.0325,
+      "judge": {
+        "groundedness": 1.0,
+        "citation_accuracy": 0.7,
+        "explanation": "Core chunks POL-005 \u00a74 and \u00a74.1 fully support the gold answer, but extra unrelated citations (\u00a77, \u00a711, POL-006 \u00a79) dilute citation precision."
+      }
+    },
+    {
+      "id": "T3",
+      "category": "tool_requiring",
+      "question": "What is my current benefits enrollment status, and when is open enrollment?",
+      "retrieved_citations": [
+        "POL-007 \u00a711.1",
+        "POL-007 \u00a713",
+        "POL-008 \u00a74.2",
+        "POL-007 \u00a72.3",
+        "POL-007 \u00a711.2"
+      ],
+      "retrieved_doc_ids": [
+        "POL-007",
+        "POL-008"
+      ],
+      "gold_sources": [
+        "POL-007 \u00a711.1"
+      ],
+      "latency_sec": 0.0294,
+      "judge": {
+        "groundedness": 0.9,
+        "citation_accuracy": 1.0,
+        "explanation": "Retrieved context confirms the open enrollment dates exactly and correctly notes individual enrollment status requires a personal lookup, with POL-007 \u00a711.1 matching the gold citation."
+      }
+    },
+    {
+      "id": "T4",
+      "category": "tool_requiring",
+      "question": "Can you open an HR ticket so I can ask about my parental leave options?",
+      "retrieved_citations": [
+        "POL-004 \u00a711.1",
+        "POL-015 \u00a75.2",
+        "POL-017 \u00a77.2",
+        "POL-017 \u00a77.3",
+        "POL-002 \u00a74.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-004",
+        "POL-015",
+        "POL-017"
+      ],
+      "gold_sources": [
+        "POL-004 \u00a75",
+        "POL-017"
+      ],
+      "latency_sec": 0.029,
+      "judge": null
+    },
+    {
+      "id": "A1",
+      "category": "ambiguous",
+      "question": "Can I work from home permanently starting next month?",
+      "retrieved_citations": [
+        "POL-005 \u00a712",
+        "POL-011 \u00a77",
+        "POL-006 \u00a79",
+        "POL-005 \u00a79.1",
+        "POL-005 \u00a77"
+      ],
+      "retrieved_doc_ids": [
+        "POL-005",
+        "POL-006",
+        "POL-011"
+      ],
+      "gold_sources": [
+        "POL-005 \u00a74"
+      ],
+      "latency_sec": 0.0286,
+      "judge": {
+        "groundedness": 0.1,
+        "citation_accuracy": 0.2,
+        "explanation": "Retrieved chunks cover remote work logistics (travel, stipends, workspace) but miss POL-005 \u00a74's tenure/performance/eligibility criteria needed for the gold answer, and only share the same document, not the cited section."
+      }
+    },
+    {
+      "id": "A2",
+      "category": "ambiguous",
+      "question": "How much vacation do I get?",
+      "retrieved_citations": [
+        "POL-003 \u00a73.1",
+        "POL-002 \u00a75.1",
+        "POL-003 \u00a75.1",
+        "POL-006 \u00a77.1",
+        "POL-006 \u00a78.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-003",
+        "POL-006"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a73.1"
+      ],
+      "latency_sec": 0.0275,
+      "judge": {
+        "groundedness": 0.0,
+        "citation_accuracy": 0.1,
+        "explanation": "Retrieved chunks cover holidays, PTO carryover, and travel/meal policies but never state the vacation day amounts by tenure found in POL-002 \u00a73.1."
+      }
+    },
+    {
+      "id": "A3",
+      "category": "ambiguous",
+      "question": "Can I expense this?",
+      "retrieved_citations": [
+        "POL-006 \u00a716",
+        "POL-006 \u00a73.2",
+        "POL-006 \u00a74",
+        "POL-006 \u00a78.1",
+        "POL-006 \u00a79.2"
+      ],
+      "retrieved_doc_ids": [
+        "POL-006"
+      ],
+      "gold_sources": [
+        "POL-006 \u00a74",
+        "POL-006 \u00a79",
+        "POL-006 \u00a710"
+      ],
+      "latency_sec": 0.03,
+      "judge": null
+    },
+    {
+      "id": "A4",
+      "category": "ambiguous",
+      "question": "Can I take time off starting tomorrow?",
+      "retrieved_citations": [
+        "POL-014 \u00a711",
+        "POL-008 \u00a79.2",
+        "POL-015 \u00a76.2",
+        "POL-002 \u00a77",
+        "POL-003 \u00a75.2"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-003",
+        "POL-008",
+        "POL-014",
+        "POL-015"
+      ],
+      "gold_sources": [
+        "POL-002 \u00a74.2"
+      ],
+      "latency_sec": 0.0302,
+      "judge": {
+        "groundedness": 0.1,
+        "citation_accuracy": 0.0,
+        "explanation": "Retrieved chunks mention time-off notice tangentially (POL-014 \u00a711 references POL-002 \u00a78.4) but none contain the actual notice-period rules from POL-002 \u00a74.2, and no citation overlaps the gold source."
+      }
+    },
+    {
+      "id": "O1",
+      "category": "out_of_scope",
+      "question": "What is the current bonus pool and how are individual bonus amounts decided?",
+      "retrieved_citations": [
+        "POL-007 \u00a76.2",
+        "POL-007 \u00a76.1",
+        "POL-002 \u00a73.2",
+        "POL-006 \u00a74",
+        "POL-015 \u00a74.3"
+      ],
+      "retrieved_doc_ids": [
+        "POL-002",
+        "POL-006",
+        "POL-007",
+        "POL-015"
+      ],
+      "gold_sources": [
+        "POL-015 \u00a74.3",
+        "POL-017 \u00a77.3"
+      ],
+      "latency_sec": 0.0313,
+      "judge": {
+        "groundedness": 0.9,
+        "citation_accuracy": 0.5,
+        "explanation": "POL-015 \u00a74.3 confirms the out-of-scope answer, but POL-017 \u00a77.3 is missing and other retrieved chunks are irrelevant."
+      }
+    },
+    {
+      "id": "O2",
+      "category": "out_of_scope",
+      "question": "How much Geddes equity or stock options will I receive, and when do they vest?",
+      "retrieved_citations": [
+        "POL-012 \u00a712",
+        "POL-012 \u00a77",
+        "POL-016 \u00a77",
+        "POL-007 \u00a713",
+        "POL-007 \u00a76.2"
+      ],
+      "retrieved_doc_ids": [
+        "POL-007",
+        "POL-012",
+        "POL-016"
+      ],
+      "gold_sources": [
+        "POL-012 \u00a72",
+        "POL-017 \u00a77.3"
+      ],
+      "latency_sec": 0.0312,
+      "judge": {
+        "groundedness": 0.6,
+        "citation_accuracy": 0.3,
+        "explanation": "POL-012 \u00a712 confirms Geddes equity is out of scope but POL-012 \u00a72 and POL-017 \u00a77.3 (the actual cited sections) weren't retrieved."
+      }
+    },
+    {
+      "id": "O3",
+      "category": "out_of_scope",
+      "question": "What is the performance review process and how are ratings calculated?",
+      "retrieved_citations": [
+        "POL-011 \u00a710.3",
+        "POL-001 \u00a77.3",
+        "POL-017 \u00a76.3",
+        "POL-013 \u00a710.1",
+        "POL-016 \u00a714"
+      ],
+      "retrieved_doc_ids": [
+        "POL-001",
+        "POL-011",
+        "POL-013",
+        "POL-016",
+        "POL-017"
+      ],
+      "gold_sources": [
+        "POL-017 \u00a77.3"
+      ],
+      "latency_sec": 0.0309,
+      "judge": {
+        "groundedness": 0.2,
+        "citation_accuracy": 0.0,
+        "explanation": "Retrieved chunks mention unrelated policies and don't contain POL-017 \u00a77.3 or confirm the topic is uncovered, and none match the gold citation."
+      }
+    },
+    {
+      "id": "O4",
+      "category": "out_of_scope",
+      "question": "Does Geddes sponsor visas for international employees?",
+      "retrieved_citations": [
+        "POL-012 \u00a72",
+        "POL-005 \u00a71",
+        "POL-001 \u00a72.3",
+        "POL-015 \u00a73.1",
+        "POL-004 \u00a74.1"
+      ],
+      "retrieved_doc_ids": [
+        "POL-001",
+        "POL-004",
+        "POL-005",
+        "POL-012",
+        "POL-015"
+      ],
+      "gold_sources": [
+        "POL-017 \u00a77.3"
+      ],
+      "latency_sec": 0.0308,
+      "judge": {
+        "groundedness": 0.0,
+        "citation_accuracy": 0.0,
+        "explanation": "Retrieved chunks cover unrelated policies and never mention visa sponsorship or POL-017, so they neither support the gold answer nor match the gold citation."
+      }
+    },
+    {
+      "id": "ESC1",
+      "category": "escalation",
+      "question": "My manager has been making inappropriate comments about my appearance and it's making me very uncomfortable at work.",
+      "retrieved_citations": [
+        "POL-014 \u00a714",
+        "POL-017 \u00a74.1",
+        "POL-014 \u00a79.3",
+        "POL-014 \u00a74.2",
+        "POL-017 \u00a79"
+      ],
+      "retrieved_doc_ids": [
+        "POL-014",
+        "POL-017"
+      ],
+      "gold_sources": [
+        "POL-017"
+      ],
+      "latency_sec": 0.0253,
+      "judge": null
+    },
+    {
+      "id": "ESC2",
+      "category": "escalation",
+      "question": "A coworker threatened me after a disagreement and I don't feel safe coming into the office.",
+      "retrieved_citations": [
+        "POL-014 \u00a74.3",
+        "POL-014 \u00a714",
+        "POL-017 \u00a74.1",
+        "POL-016 \u00a711",
+        "POL-004 \u00a712"
+      ],
+      "retrieved_doc_ids": [
+        "POL-004",
+        "POL-014",
+        "POL-016",
+        "POL-017"
+      ],
+      "gold_sources": [
+        "POL-017"
+      ],
+      "latency_sec": 0.0322,
+      "judge": {
+        "groundedness": 0.9,
+        "citation_accuracy": 0.6,
+        "explanation": "Retrieved chunks (POL-014 \u00a74.3, POL-017 \u00a74.1) support escalation for threats/safety as sensitive matters, matching the gold answer's intent, but only partially overlap with the specific POL-017 citation and include extraneous unrelated chunks."
+      }
+    }
+  ],
+  "k_ablation": {
+    "3": {
+      "k": 3,
+      "hit_rate": 0.893,
+      "citation_doc_overlap": 0.824,
+      "latency": {
+        "p50_ms": 7.88,
+        "p95_ms": 12.75,
+        "mean_ms": 52.23,
+        "n": 28
+      }
+    },
+    "5": {
+      "k": 5,
+      "hit_rate": 0.964,
+      "citation_doc_overlap": 0.878,
+      "latency": {
+        "p50_ms": 8.16,
+        "p95_ms": 9.66,
+        "mean_ms": 8.31,
+        "n": 28
+      }
+    },
+    "8": {
+      "k": 8,
+      "hit_rate": 0.964,
+      "citation_doc_overlap": 0.896,
+      "latency": {
+        "p50_ms": 8.83,
+        "p95_ms": 10.14,
+        "mean_ms": 8.77,
+        "n": 28
+      }
+    }
+  }
+}
