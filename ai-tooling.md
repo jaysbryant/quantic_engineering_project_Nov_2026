@@ -11,8 +11,7 @@ The team used two AI tools from Anthropic. All three team members coded with Cla
 | Tool | Who used it | What we used it for |
 | --- | --- | --- |
 | Claude.ai | Jay | Project plan and weekly deliverables (Oct 11 to Nov 13, 2026), team task assignments, the 17-policy Geddes and Company corpus in Markdown and PDF, the first build of the Ask Glenn web app, and the demo script |
-| Claude Code | Jay, Tanu, Peter | Code in each workstream: Render deployment and GitHub Actions (Jay); mock data, the MCP server and its 8 tools, the agent orchestrator and integration (Tanu)  The RAG layer and the evaluation harnesses (Peter) |
-
+| Claude Code | Jay, Tanu, Peter | Code in each workstream: Render deployment and GitHub Actions (Jay); mock data, the MCP server and its 8 tools, the agent orchestrator and integration (Tanu); The RAG layer and the evaluation harnesses (Peter) |
 
 The agent also uses Anthropic at run time. The orchestrator calls the Anthropic API (team decision, Oct 17), and `ANTHROPIC_MODEL` sets the model.
 
