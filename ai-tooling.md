@@ -195,7 +195,7 @@ All AI-generated code in my area was reviewed and tested (pytest + CI) before me
 
 ### 2.3 Peter Wong
 
-**Tool:** Claude (chat app), used as an engineering pair for the RAG layer and all of the project's evaluation.
+**Tool:** Claude Code (Anthropic), used as an engineering pair for the RAG layer and all of the project's evaluation.
 
 **My workstream:** `rag/` (heading-aware ingestion, the Chroma index, `retrieve()` against the frozen interface spec) and `evaluation/` (the 28-item gold Q&A set, and three evaluation harnesses: retrieval-only, live-agent, and the unified end-to-end run covering tool-selection, workflow completion, clarify/escalation/decline accuracy, action-safety and latency). Also cleaned up a config/docs mismatch between `rag/config.py` and the root `config.py`/`.env.example`, and added the evaluation run commands to `README.md`.
 
