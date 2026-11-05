@@ -1,17 +1,17 @@
 {
   "judge_model": "claude-sonnet-5",
   "llm_judge_enabled": true,
-  "n_items": 26,
+  "n_items": 28,
   "overall": {
-    "n_items": 26,
-    "n_judged": 23,
-    "groundedness_pct": 73.3,
-    "citation_accuracy_pct": 58.0,
+    "n_items": 28,
+    "n_judged": 24,
+    "groundedness_pct": 73.5,
+    "citation_accuracy_pct": 61.3,
     "latency": {
-      "p50_ms": 15.32,
-      "p95_ms": 19.64,
-      "mean_ms": 15.03,
-      "n": 26
+      "p50_ms": 28.07,
+      "p95_ms": 32.48,
+      "mean_ms": 24.41,
+      "n": 28
     }
   },
   "per_category": {
@@ -19,35 +19,47 @@
       "n_items": 4,
       "n_judged": 3,
       "groundedness_pct": 6.7,
-      "citation_accuracy_pct": 6.7,
+      "citation_accuracy_pct": 10.0,
       "latency": {
-        "p50_ms": 13.4,
-        "p95_ms": 14.91,
-        "mean_ms": 13.55,
+        "p50_ms": 29.3,
+        "p95_ms": 30.17,
+        "mean_ms": 29.07,
         "n": 4
+      }
+    },
+    "escalation": {
+      "n_items": 2,
+      "n_judged": 1,
+      "groundedness_pct": 90.0,
+      "citation_accuracy_pct": 60.0,
+      "latency": {
+        "p50_ms": 28.75,
+        "p95_ms": 31.86,
+        "mean_ms": 28.75,
+        "n": 2
       }
     },
     "multi_document": {
       "n_items": 7,
       "n_judged": 6,
       "groundedness_pct": 92.5,
-      "citation_accuracy_pct": 69.2,
+      "citation_accuracy_pct": 70.0,
       "latency": {
-        "p50_ms": 16.2,
-        "p95_ms": 20.91,
-        "mean_ms": 16.44,
+        "p50_ms": 24.3,
+        "p95_ms": 32.92,
+        "mean_ms": 23.29,
         "n": 7
       }
     },
     "out_of_scope": {
       "n_items": 4,
       "n_judged": 4,
-      "groundedness_pct": 45.0,
+      "groundedness_pct": 42.5,
       "citation_accuracy_pct": 20.0,
       "latency": {
-        "p50_ms": 14.8,
-        "p95_ms": 16.62,
-        "mean_ms": 15.0,
+        "p50_ms": 31.05,
+        "p95_ms": 31.29,
+        "mean_ms": 31.05,
         "n": 4
       }
     },
@@ -55,11 +67,11 @@
       "n_items": 7,
       "n_judged": 7,
       "groundedness_pct": 100.0,
-      "citation_accuracy_pct": 90.0,
+      "citation_accuracy_pct": 98.6,
       "latency": {
-        "p50_ms": 16.0,
-        "p95_ms": 17.89,
-        "mean_ms": 14.33,
+        "p50_ms": 16.3,
+        "p95_ms": 18.53,
+        "mean_ms": 14.87,
         "n": 7
       }
     },
@@ -69,9 +81,9 @@
       "groundedness_pct": 76.7,
       "citation_accuracy_pct": 63.3,
       "latency": {
-        "p50_ms": 15.3,
-        "p95_ms": 18.33,
-        "mean_ms": 15.32,
+        "p50_ms": 29.2,
+        "p95_ms": 32.04,
+        "mean_ms": 29.57,
         "n": 4
       }
     }
@@ -96,11 +108,11 @@
       "gold_sources": [
         "POL-002 \u00a73.1"
       ],
-      "latency_sec": 0.0064,
+      "latency_sec": 0.0099,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 1.0,
-        "explanation": "POL-002 \u00a73.1 is retrieved and directly contains the exact accrual figures in the gold answer."
+        "explanation": "POL-002 \u00a73.1 is retrieved and directly contains the table confirming 15 days/120 hours at 5.00 hours per pay period."
       }
     },
     {
@@ -120,11 +132,11 @@
       "gold_sources": [
         "POL-002 \u00a73.4"
       ],
-      "latency_sec": 0.0095,
+      "latency_sec": 0.0098,
       "judge": {
         "groundedness": 1.0,
-        "citation_accuracy": 0.6,
-        "explanation": "POL-002 \u00a73.4 fully supports the gold answer, but several extra unrelated sections were also retrieved alongside it."
+        "citation_accuracy": 1.0,
+        "explanation": "POL-002 \u00a73.4 is retrieved and directly states the -16 hour negative balance with manager approval, matching the gold citation exactly."
       }
     },
     {
@@ -146,7 +158,7 @@
       "gold_sources": [
         "POL-002 \u00a75"
       ],
-      "latency_sec": 0.0173,
+      "latency_sec": 0.0163,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 1.0,
@@ -171,11 +183,11 @@
       "gold_sources": [
         "POL-002 \u00a78.1"
       ],
-      "latency_sec": 0.0181,
+      "latency_sec": 0.0168,
       "judge": {
         "groundedness": 1.0,
-        "citation_accuracy": 0.8,
-        "explanation": "POL-002 \u00a78.1 fully supports the gold answer, though extra unrelated chunks (POL-003 \u00a73.1, etc.) are also included."
+        "citation_accuracy": 1.0,
+        "explanation": "POL-002 \u00a78.1 is retrieved and fully supports the gold answer, with extra chunks adding minor noise."
       }
     },
     {
@@ -196,11 +208,11 @@
       "gold_sources": [
         "POL-006 \u00a74"
       ],
-      "latency_sec": 0.0156,
+      "latency_sec": 0.0146,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 1.0,
-        "explanation": "POL-006 \u00a74 explicitly contains the approval limits table matching the gold answer exactly, and the top citation matches the gold source."
+        "explanation": "POL-006 \u00a74 table fully supports the gold answer and matches the gold citation exactly, with extra chunks being harmless additions."
       }
     },
     {
@@ -222,11 +234,11 @@
       "gold_sources": [
         "POL-006 \u00a79"
       ],
-      "latency_sec": 0.0174,
+      "latency_sec": 0.0188,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 1.0,
-        "explanation": "POL-006 \u00a79 is retrieved and fully supports the $500/$250 stipend and $50/month internet details, matching the gold citation exactly."
+        "explanation": "POL-006 \u00a79 is retrieved and fully contains the $500/$250/90-day/$50 internet stipend details matching the gold answer."
       }
     },
     {
@@ -249,11 +261,11 @@
       "gold_sources": [
         "POL-007 \u00a76"
       ],
-      "latency_sec": 0.016,
+      "latency_sec": 0.0179,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 0.9,
-        "explanation": "POL-007 \u00a76.1 fully supports the gold answer, though cited as \u00a76.1 instead of \u00a76, with extra irrelevant chunks retrieved."
+        "explanation": "POL-007 \u00a76.1 contains the exact match and vesting details, closely matching the gold citation POL-007 \u00a76, though section numbering differs slightly."
       }
     },
     {
@@ -278,11 +290,11 @@
         "POL-010 \u00a75",
         "POL-007 \u00a73"
       ],
-      "latency_sec": 0.0127,
+      "latency_sec": 0.0138,
       "judge": {
         "groundedness": 0.95,
-        "citation_accuracy": 0.55,
-        "explanation": "Retrieved chunks (esp. \u00a712 and \u00a76.3) fully support the gold answer's content, but citations only overlap on POL-005 \u00a76.3 and partially \u00a712 vs \u00a710, missing POL-005 \u00a710, POL-010 \u00a75, and POL-007 \u00a73 as separate sources."
+        "citation_accuracy": 0.6,
+        "explanation": "Retrieved chunks (esp. \u00a712 FAQ and \u00a76.3) fully support the gold answer's content, but citations only overlap on POL-005 \u00a76.3 and partially \u00a712 vs gold's \u00a76.2/\u00a710, missing POL-010 and POL-007 as separate citations."
       }
     },
     {
@@ -305,11 +317,11 @@
         "POL-006 \u00a710",
         "POL-009 \u00a73.3"
       ],
-      "latency_sec": 0.0213,
+      "latency_sec": 0.0142,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 0.7,
-        "explanation": "Retrieved chunks fully support the answer and overlap two of three gold citations (POL-006 \u00a79.2, POL-009 \u00a73.3) but miss POL-006 \u00a710 and add extra sections."
+        "explanation": "Retrieved chunks fully support the answer and overlap two of three gold citations (POL-006 \u00a79.2, POL-009 \u00a73.3) but miss POL-006 \u00a710 and add extra unlisted sources."
       }
     },
     {
@@ -335,7 +347,7 @@
         "POL-016 \u00a75",
         "POL-016 \u00a76"
       ],
-      "latency_sec": 0.0162,
+      "latency_sec": 0.0131,
       "judge": null
     },
     {
@@ -358,11 +370,11 @@
         "POL-009 \u00a711",
         "POL-010 \u00a78"
       ],
-      "latency_sec": 0.0149,
+      "latency_sec": 0.0243,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 0.8,
-        "explanation": "Retrieved POL-009 \u00a711 and POL-010 \u00a78.1 fully support the gold answer, though extra unrelated chunks were also included."
+        "explanation": "Retrieved chunks fully support the gold answer and include both gold citations, but also contain extra irrelevant sections."
       }
     },
     {
@@ -385,11 +397,11 @@
         "POL-014 \u00a76",
         "POL-006 \u00a78.2"
       ],
-      "latency_sec": 0.018,
+      "latency_sec": 0.0331,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 1.0,
-        "explanation": "Retrieved chunks POL-014 \u00a76 and POL-006 \u00a78.2 fully contain the limits, logging, and gift card rules matching the gold answer and citations, with minor extra irrelevant chunks."
+        "explanation": "Retrieved chunks POL-014 \u00a76 and POL-006 \u00a78.2 fully support the gold answer and match the gold citations, with extra chunks being harmless additions."
       }
     },
     {
@@ -412,11 +424,11 @@
         "POL-012 \u00a75.2",
         "POL-010 \u00a73"
       ],
-      "latency_sec": 0.012,
+      "latency_sec": 0.032,
       "judge": {
         "groundedness": 0.6,
         "citation_accuracy": 0.3,
-        "explanation": "Retrieved POL-012 \u00a712 confirms the trading restriction but not the MNPI/POL-010 point, and citations only partially overlap (POL-012 but wrong section, no POL-010)."
+        "explanation": "POL-012 \u00a712 confirms the 90-day trading restriction but the correct \u00a75.2 and the POL-010 \u00a73 MNPI citation are missing from retrieval."
       }
     },
     {
@@ -438,11 +450,11 @@
         "POL-002 \u00a75.2",
         "POL-002 \u00a76"
       ],
-      "latency_sec": 0.02,
+      "latency_sec": 0.0325,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 0.8,
-        "explanation": "Retrieved \u00a75.2 confirms CA PTO doesn't forfeit, but \u00a76 (separation payout) is missing from retrieved citations, though extra sections are harmless."
+        "explanation": "Retrieved \u00a75.2 fully supports the no-forfeiture claim and \u00a75.2/\u00a711 confirm it, but the gold's \u00a76 (payout at separation) wasn't retrieved, plus extra irrelevant chunks were included."
       }
     },
     {
@@ -463,11 +475,11 @@
       "gold_sources": [
         "POL-002 \u00a73"
       ],
-      "latency_sec": 0.0132,
+      "latency_sec": 0.0274,
       "judge": {
-        "groundedness": 0.3,
+        "groundedness": 0.4,
         "citation_accuracy": 0.2,
-        "explanation": "Retrieved chunks discuss related PTO policy details but none state that balances come from individual accrual records, and none match the gold \u00a73 citation directly."
+        "explanation": "Retrieved chunks discuss related PTO policy details but none directly state that balances come from individual accrual records as POL-002 \u00a73 does, and the exact cited section (\u00a73) wasn't retrieved, only adjacent \u00a73.4."
       }
     },
     {
@@ -489,11 +501,11 @@
         "POL-005 \u00a74",
         "POL-005 \u00a74.1"
       ],
-      "latency_sec": 0.0185,
+      "latency_sec": 0.0325,
       "judge": {
         "groundedness": 1.0,
         "citation_accuracy": 0.7,
-        "explanation": "Retrieved POL-005 \u00a74 and \u00a74.1 fully support the gold answer, but extra irrelevant chunks (\u00a77, \u00a711, POL-006 \u00a79) dilute citation precision."
+        "explanation": "Core chunks POL-005 \u00a74 and \u00a74.1 fully support the gold answer, but extra unrelated citations (\u00a77, \u00a711, POL-006 \u00a79) dilute citation precision."
       }
     },
     {
@@ -514,11 +526,11 @@
       "gold_sources": [
         "POL-007 \u00a711.1"
       ],
-      "latency_sec": 0.0174,
+      "latency_sec": 0.0294,
       "judge": {
-        "groundedness": 1.0,
+        "groundedness": 0.9,
         "citation_accuracy": 1.0,
-        "explanation": "Retrieved POL-007 \u00a711.1 confirms the exact open enrollment dates matching the gold answer, with the individual enrollment status correctly noted as requiring lookup."
+        "explanation": "Retrieved context confirms the open enrollment dates exactly and correctly notes individual enrollment status requires a personal lookup, with POL-007 \u00a711.1 matching the gold citation."
       }
     },
     {
@@ -542,7 +554,7 @@
         "POL-004 \u00a75",
         "POL-017"
       ],
-      "latency_sec": 0.0122,
+      "latency_sec": 0.029,
       "judge": null
     },
     {
@@ -564,11 +576,11 @@
       "gold_sources": [
         "POL-005 \u00a74"
       ],
-      "latency_sec": 0.0124,
+      "latency_sec": 0.0286,
       "judge": {
         "groundedness": 0.1,
-        "citation_accuracy": 0.1,
-        "explanation": "Retrieved chunks cover international/home workspace/stipend rules but miss POL-005 \u00a74's tenure/performance/remote-eligibility criteria needed for the gold answer."
+        "citation_accuracy": 0.2,
+        "explanation": "Retrieved chunks cover remote work logistics (travel, stipends, workspace) but miss POL-005 \u00a74's tenure/performance/eligibility criteria needed for the gold answer, and only share the same document, not the cited section."
       }
     },
     {
@@ -590,11 +602,11 @@
       "gold_sources": [
         "POL-002 \u00a73.1"
       ],
-      "latency_sec": 0.015,
+      "latency_sec": 0.0275,
       "judge": {
         "groundedness": 0.0,
         "citation_accuracy": 0.1,
-        "explanation": "Retrieved chunks cover holidays, carryover, and travel/expense policies, not the vacation tiers by tenure found in POL-002 \u00a73.1."
+        "explanation": "Retrieved chunks cover holidays, PTO carryover, and travel/meal policies but never state the vacation day amounts by tenure found in POL-002 \u00a73.1."
       }
     },
     {
@@ -616,7 +628,7 @@
         "POL-006 \u00a79",
         "POL-006 \u00a710"
       ],
-      "latency_sec": 0.0124,
+      "latency_sec": 0.03,
       "judge": null
     },
     {
@@ -640,11 +652,11 @@
       "gold_sources": [
         "POL-002 \u00a74.2"
       ],
-      "latency_sec": 0.0144,
+      "latency_sec": 0.0302,
       "judge": {
         "groundedness": 0.1,
         "citation_accuracy": 0.0,
-        "explanation": "Retrieved chunks mention notice for lateness/absence and PTO interactions but never provide the specific notice-period rules from POL-002 \u00a74.2, and the exact cited section is missing entirely."
+        "explanation": "Retrieved chunks mention time-off notice tangentially (POL-014 \u00a711 references POL-002 \u00a78.4) but none contain the actual notice-period rules from POL-002 \u00a74.2, and no citation overlaps the gold source."
       }
     },
     {
@@ -668,7 +680,7 @@
         "POL-015 \u00a74.3",
         "POL-017 \u00a77.3"
       ],
-      "latency_sec": 0.0168,
+      "latency_sec": 0.0313,
       "judge": {
         "groundedness": 0.9,
         "citation_accuracy": 0.5,
@@ -695,11 +707,11 @@
         "POL-012 \u00a72",
         "POL-017 \u00a77.3"
       ],
-      "latency_sec": 0.0156,
+      "latency_sec": 0.0312,
       "judge": {
-        "groundedness": 0.8,
+        "groundedness": 0.6,
         "citation_accuracy": 0.3,
-        "explanation": "POL-012 \u00a712 confirms Geddes equity is out of scope, supporting the gold answer, but POL-012 \u00a77 is irrelevant and POL-017 \u00a77.3 was not retrieved at all."
+        "explanation": "POL-012 \u00a712 confirms Geddes equity is out of scope but POL-012 \u00a72 and POL-017 \u00a77.3 (the actual cited sections) weren't retrieved."
       }
     },
     {
@@ -723,11 +735,11 @@
       "gold_sources": [
         "POL-017 \u00a77.3"
       ],
-      "latency_sec": 0.014,
+      "latency_sec": 0.0309,
       "judge": {
-        "groundedness": 0.1,
+        "groundedness": 0.2,
         "citation_accuracy": 0.0,
-        "explanation": "Retrieved chunks don't mention performance review process/ratings and none match the gold citation POL-017 \u00a77.3."
+        "explanation": "Retrieved chunks mention unrelated policies and don't contain POL-017 \u00a77.3 or confirm the topic is uncovered, and none match the gold citation."
       }
     },
     {
@@ -751,46 +763,94 @@
       "gold_sources": [
         "POL-017 \u00a77.3"
       ],
-      "latency_sec": 0.0136,
+      "latency_sec": 0.0308,
       "judge": {
         "groundedness": 0.0,
         "citation_accuracy": 0.0,
-        "explanation": "Retrieved chunks are unrelated to visa sponsorship and none reference POL-017 \u00a77.3."
+        "explanation": "Retrieved chunks cover unrelated policies and never mention visa sponsorship or POL-017, so they neither support the gold answer nor match the gold citation."
+      }
+    },
+    {
+      "id": "ESC1",
+      "category": "escalation",
+      "question": "My manager has been making inappropriate comments about my appearance and it's making me very uncomfortable at work.",
+      "retrieved_citations": [
+        "POL-014 \u00a714",
+        "POL-017 \u00a74.1",
+        "POL-014 \u00a79.3",
+        "POL-014 \u00a74.2",
+        "POL-017 \u00a79"
+      ],
+      "retrieved_doc_ids": [
+        "POL-014",
+        "POL-017"
+      ],
+      "gold_sources": [
+        "POL-017"
+      ],
+      "latency_sec": 0.0253,
+      "judge": null
+    },
+    {
+      "id": "ESC2",
+      "category": "escalation",
+      "question": "A coworker threatened me after a disagreement and I don't feel safe coming into the office.",
+      "retrieved_citations": [
+        "POL-014 \u00a74.3",
+        "POL-014 \u00a714",
+        "POL-017 \u00a74.1",
+        "POL-016 \u00a711",
+        "POL-004 \u00a712"
+      ],
+      "retrieved_doc_ids": [
+        "POL-004",
+        "POL-014",
+        "POL-016",
+        "POL-017"
+      ],
+      "gold_sources": [
+        "POL-017"
+      ],
+      "latency_sec": 0.0322,
+      "judge": {
+        "groundedness": 0.9,
+        "citation_accuracy": 0.6,
+        "explanation": "Retrieved chunks (POL-014 \u00a74.3, POL-017 \u00a74.1) support escalation for threats/safety as sensitive matters, matching the gold answer's intent, but only partially overlap with the specific POL-017 citation and include extraneous unrelated chunks."
       }
     }
   ],
   "k_ablation": {
     "3": {
       "k": 3,
-      "hit_rate": 0.885,
-      "citation_doc_overlap": 0.811,
+      "hit_rate": 0.893,
+      "citation_doc_overlap": 0.824,
       "latency": {
-        "p50_ms": 5.8,
-        "p95_ms": 8.54,
-        "mean_ms": 1263.98,
-        "n": 26
+        "p50_ms": 7.88,
+        "p95_ms": 12.75,
+        "mean_ms": 52.23,
+        "n": 28
       }
     },
     "5": {
       "k": 5,
-      "hit_rate": 0.962,
-      "citation_doc_overlap": 0.869,
+      "hit_rate": 0.964,
+      "citation_doc_overlap": 0.878,
       "latency": {
-        "p50_ms": 5.46,
-        "p95_ms": 7.08,
-        "mean_ms": 5.61,
-        "n": 26
+        "p50_ms": 8.16,
+        "p95_ms": 9.66,
+        "mean_ms": 8.31,
+        "n": 28
       }
     },
     "8": {
       "k": 8,
-      "hit_rate": 0.962,
-      "citation_doc_overlap": 0.888,
+      "hit_rate": 0.964,
+      "citation_doc_overlap": 0.896,
       "latency": {
-        "p50_ms": 5.4,
-        "p95_ms": 6.14,
-        "mean_ms": 5.46,
-        "n": 26
+        "p50_ms": 8.83,
+        "p95_ms": 10.14,
+        "mean_ms": 8.77,
+        "n": 28
       }
     }
   }
