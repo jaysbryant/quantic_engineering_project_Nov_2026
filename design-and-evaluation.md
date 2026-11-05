@@ -329,7 +329,7 @@ Across these runs the edge-case scenarios behaved sensibly: the contractor
 was warned that the request may exceed the available balance. Those scenarios are
 also part of the end-to-end run below.
 
-### Unified end-to-end evaluation (`evaluation/e2e_eval.py`, full 36-item gold set)
+### Unified end-to-end evaluation (`evaluation/e2e_eval.py`, 28 gold items plus 8 scenarios (36 items))
 
 Added for punch-list item P1-5: this supersedes the earlier runs above in
 coverage. Every item in `evaluation/gold_qa.json` (28 items: the original 26
