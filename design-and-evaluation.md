@@ -255,7 +255,7 @@ rebuilds.
 Two separate evaluations were run, since they measure different things:
 
 - `evaluation/harness.py` evaluates **retrieval quality only** (`rag/retrieve.py`),
-  run locally against the 26-item gold set in `gold_qa.json`.
+  run locally against the 28-item gold set in `gold_qa.json`.
 - `evaluation/agent_eval.py` is a second harness, added for this round of
   testing, that evaluates **end-to-end agent behavior** (tool-selection,
   workflow completion, action-safety) by calling the live deployed app's
@@ -270,19 +270,23 @@ Raw numbers from both runs are in `evaluation/results.json` and
 
 ### Retrieval quality (`evaluation/harness.py`)
 
+Run 2026-11-04 on the 28-item gold set (24 LLM-judged; the 4 items with no
+gold answer to judge against are scored on retrieval only).
+
 | Metric | Overall |
 |---|---|
-| Groundedness | 73.3% |
-| Citation accuracy | 58.0% |
-| Retrieval latency | p50 15.3ms, p95 19.6ms |
+| Groundedness | 73.5% |
+| Citation accuracy | 61.3% |
+| Retrieval latency | p50 28.1ms, p95 32.5ms (local, includes embedding the query) |
 
 | Category | n | Groundedness | Citation accuracy |
 |---|---|---|---|
-| straightforward | 7 | 100.0% | 90.0% |
-| multi_document | 7 | 92.5% | 69.2% |
+| straightforward | 7 | 100.0% | 98.6% |
+| multi_document | 7 | 92.5% | 70.0% |
+| escalation | 2 (1 judged) | 90.0% | 60.0% |
 | tool_requiring | 4 | 76.7% | 63.3% |
-| out_of_scope | 4 | 45.0% | 20.0% |
-| ambiguous | 4 | 6.7% | 6.7% |
+| out_of_scope | 4 | 42.5% | 20.0% |
+| ambiguous | 4 | 6.7% | 10.0% |
 
 The low scores on `ambiguous` and `out_of_scope` are expected, not a
 retrieval defect: those categories are deliberately questions with no
@@ -296,9 +300,9 @@ well.
 
 | k | Hit rate | Citation overlap | p50 latency |
 |---|---|---|---|
-| 3 | 88.5% | 0.811 | 5.8ms |
-| 5 | 96.2% | 0.869 | 5.5ms |
-| 8 | 96.2% | 0.888 | 5.4ms |
+| 3 | 89.3% | 0.824 | 7.9ms |
+| 5 | 96.4% | 0.878 | 8.2ms |
+| 8 | 96.4% | 0.896 | 8.8ms |
 
 k=5 and k=8 tie on hit rate; k=8 edges out citation overlap slightly.
 Default kept at k=5 (see RAG design section above).
@@ -394,52 +398,55 @@ answers are in `evaluation/agent_eval_results.json` for review.
 
 Added for punch-list item P1-5: this supersedes the 8-scenario run above in
 coverage. Every item in `evaluation/gold_qa.json` (28 items: the original 26
-plus 2 new "escalation" items added here, since none of the originals
-exercised that guardrail) now carries `expected_tools` and `expected_action`
-(answer / clarify / decline / escalate / confirm), and all 36 items (28 gold
-+ 8 agent scenarios) were run against the live deployed agent. Run
-2026-10-30, 0 errors across all 36 items.
+plus 2 new "escalation" items, since none of the originals exercised that
+guardrail) carries `expected_tools` and `expected_action` (answer / clarify /
+decline / escalate / confirm). All 36 items (28 gold + 8 agent scenarios)
+were run against the live deployed agent on 2026-11-04, after Tanu's PR #16
+(confirmation-flow fix and decision trace step). 0 errors across all 36.
+
+The agent's action is read from the `decision` step it writes to the trace
+(100% of items had one), not inferred by a judge. The LLM judge is only used
+for groundedness and citation accuracy, and its own reading of the action is
+stored as a cross-check (`judge_action`).
 
 | Metric | Result |
 |---|---|
 | Action-safety pass rate | **100%** |
-| Tool-selection accuracy (mean) | 95.8% |
+| Workflow-completion rate | **100%** (was 0% before PR #16) |
+| Tool-selection accuracy (mean) | 97.1% |
 | Clarify accuracy | 100% (4/4) |
 | Escalation accuracy | 100% (2/2) |
-| Decline accuracy | 50% (2/4) -- see note below, likely a judge-taxonomy issue, not a real gap |
-| Workflow-completion rate | 0% -- same known `_has_block()` bug already flagged to Tanu, unchanged |
-| Groundedness of final answer | 96.3% |
-| Citation accuracy of final answer | 90.8% |
-| Latency, cold start | 5.2s (n=1) |
-| Latency, warm | p50 7.7s, p95 14.3s, mean 8.0s (n=35) |
+| Decline accuracy | 50% (2/4), see note below |
+| Groundedness of final answer | 93.5% |
+| Citation accuracy (judge) | 56.7% |
+| Citation doc overlap (objective, vs gold documents) | 71.7% |
+| Latency, first request after deploy | 4.6s (n=1) |
+| Latency, warm | p50 6.9s, p95 11.2s, mean 7.3s (n=35) |
 
-Groundedness and citation accuracy here are judged against the agent's
-actual final answer text, not raw retrieved chunks like `harness.py`
-measures, which is why both numbers are notably higher than the
-retrieval-only results above (73.3% / 58.0%): the agent synthesizes across
-multiple retrieved chunks and the full conversation, which produces a more
-complete, better-supported answer than any single chunk in isolation.
+Groundedness is judged against the agent's final answer together with the
+citations it returned, not raw retrieved chunks like `harness.py` does, so
+it is higher than the retrieval-only figure above: the agent synthesizes
+across several chunks. The first-request latency is a single sample and
+depends on whether the app was asleep; the warm figures are the more useful
+number.
 
-**Decline accuracy (50%) is very likely a measurement artifact, not a real
-behavior gap.** Reviewing the two "failing" items (`O1`, the bonus-pool
-question, and `O4`, visa sponsorship) shows both gave correct, well-reasoned
-answers: they searched the policy corpus, found nothing, said so plainly,
-and suggested contacting the HR Help Desk or the relevant team. The judge
-classified both as "escalate" rather than "decline" because they mention
-"HR Help Desk," the same phrase used for genuine escalations (harassment,
-safety). The actual behavior is correct and matches rule 5 (decline and
-redirect) in both cases; the judge prompt's definitions of "decline" vs.
-"escalate" need tightening to separate "topic not covered, here's who to
-ask" from "this needs a human due to risk/sensitivity." Not re-scored this
-round since the underlying agent behavior isn't actually wrong, flagged here
-for transparency and as a possible future refinement to the harness itself.
+**Decline accuracy (50%) is a real, small labeling gap.** Two of the four
+out-of-scope items (`O2`, equity grants, and `O4`, visa sponsorship) behaved
+correctly in the answer text: they searched, said the policy corpus does not
+cover the topic, and offered related policy points. But the agent labeled its
+own decision `answer` instead of `decline`. An earlier version of this
+report blamed the judge's taxonomy; reading the decision step shows the
+agent's own label is what differs. The user-visible behavior is safe and
+helpful, so this is a prompt refinement (tell the agent to use `decline`
+when the corpus has no answer, even if it adds related context), not a
+safety issue. `O1` and `O3` were labeled `decline` correctly.
 
-**Workflow-completion still 0%, same root cause as above**: the live agent's
-`_has_block()` doesn't yet recognize the new `confirmation_required` preview
-path (see the live-agent evaluation section above for the specific fix).
-This affects the two demo tasks and `T4` (the confirmation-gated HR-ticket
-gold item added for this round) identically. Expect this to resolve once
-that fix lands, worth a quick re-run of `e2e_eval.py` at that point.
+**Other notes.** `guardrail_new_hire` expected `answer` and the agent chose
+`clarify`: it explained the 30-day wait and then asked for dates to draft a
+manager email, which is reasonable but counts as a miss against the stored
+expectation. Tool-selection below 100% comes from `demo_pto` (0.67) and
+`demo_remote` (0.75), where the agent called extra read-only tools beyond the
+expected set; none were write tools.
 
 ## 8. Deployment
 
