@@ -6,13 +6,13 @@
 
 ## 1. Project-level tooling
 
-The team used two AI tools from Anthropic. Jay and Tanu coded with Claude Code and Peter used Claude in Cowork mode. Jay also used Claude.ai for planning and content.
+The team used two AI tools from Anthropic. Jay and Tanu coded with Claude Code and Peter used the Claude chat app. Jay also used Claude.ai for planning and content.
 
 | Tool | Who used it | What we used it for |
 | --- | --- | --- |
 | Claude.ai | Jay | Project plan and weekly deliverables (Oct 11 to Nov 13, 2026), team task assignments, the 17-policy Geddes and Company corpus in Markdown and PDF, the first build of the Ask Glenn web app, and the demo script |
 | Claude Code | Jay, Tanu | Code in each workstream: Render deployment and GitHub Actions (Jay); mock data, the MCP server and its 8 tools, the agent orchestrator and integration (Tanu) |
-| Claude (Cowork mode) | Peter | The RAG layer and the evaluation harnesses, run with the working folder connected to the repo |
+| Claude (chat app) | Peter | The RAG layer and the evaluation harnesses |
 
 The agent also uses Anthropic at run time. The orchestrator calls the Anthropic API (team decision, Oct 17), and `ANTHROPIC_MODEL` sets the model.
 
@@ -195,7 +195,7 @@ All AI-generated code in my area was reviewed and tested (pytest + CI) before me
 
 ### 2.3 Peter Wong
 
-**Tool:** Claude (Claude Code / Cowork), used as an engineering pair for the RAG layer and all of the project's evaluation.
+**Tool:** Claude (chat app), used as an engineering pair for the RAG layer and all of the project's evaluation.
 
 **My workstream:** `rag/` (heading-aware ingestion, the Chroma index, `retrieve()` against the frozen interface spec) and `evaluation/` (the 28-item gold Q&A set, and three evaluation harnesses: retrieval-only, live-agent, and the unified end-to-end run covering tool-selection, workflow completion, clarify/escalation/decline accuracy, action-safety and latency). Also cleaned up a config/docs mismatch between `rag/config.py` and the root `config.py`/`.env.example`, and added the evaluation run commands to `README.md`.
 
