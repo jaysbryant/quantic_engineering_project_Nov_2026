@@ -252,21 +252,19 @@ rebuilds.
 
 ## 7. Evaluation results
 
-Two separate evaluations were run, since they measure different things:
+Three harnesses measure different things. Each commits its raw results.
 
-- `evaluation/harness.py` evaluates **retrieval quality only** (`rag/retrieve.py`),
-  run locally against the 28-item gold set in `gold_qa.json`.
-- `evaluation/agent_eval.py` is a second harness, added for this round of
-  testing, that evaluates **end-to-end agent behavior** (tool-selection,
-  workflow completion, action-safety) by calling the live deployed app's
-  `/chat` endpoint directly, something the retrieval-only harness was never
-  designed to do. Scenarios are defined in `evaluation/agent_scenarios.json`:
-  the two demo tasks (`GC-1042` PTO, `GC-1071` remote-work) plus 6 guardrail
-  / edge cases, gold data from Tanu (Slack, 2026-10-22).
-
-Raw numbers from both runs are in `evaluation/results.json` and
-`evaluation/agent_eval_results.json` (run 2026-10-23, against
-`all-MiniLM-L6-v2`/`bge-small` via the live Render deployment).
+- `evaluation/harness.py` measures **retrieval quality only** (`rag/retrieve.py`),
+  run locally against the 28-item gold set in `gold_qa.json`. Results:
+  `evaluation/results.json`.
+- `evaluation/e2e_eval.py` is the **main agent evaluation**. It sends all 28 gold
+  items plus the 8 scenarios in `evaluation/agent_scenarios.json` (the two demo tasks
+  `GC-1042` PTO and `GC-1071` remote work, plus 6 edge cases) through the live `/chat`
+  endpoint and scores answer quality, agent behavior and latency. Results:
+  `evaluation/e2e_results.json`.
+- `evaluation/agent_eval.py` is the earlier 8-scenario live-agent harness. Its runs
+  found the two confirmation-flow bugs summarised below. Results:
+  `evaluation/agent_eval_results.json`.
 
 ### Retrieval quality (`evaluation/harness.py`)
 
@@ -307,96 +305,33 @@ well.
 k=5 and k=8 tie on hit rate; k=8 edges out citation overlap slightly.
 Default kept at k=5 (see RAG design section above).
 
-### Live-agent evaluation (`evaluation/agent_eval.py`, against ask-glenn.onrender.com)
+### Earlier live-agent runs (`evaluation/agent_eval.py`)
 
-This evaluation was run twice. The first run (2026-10-23) found that neither
-demo task's confirmation gate fired on turn one. Tanu merged a fix the same
-day (PR #15: "Confirmation gate fires on turn 1; gate `draft_hr_email` too"),
-and the harness was re-run on 2026-10-28 against the fresh deploy. Numbers
-below are from the second (current) run; the harness itself was also
-corrected between runs -- see note at the end of this section.
+These runs are kept for the record because they found two real bugs, both fixed
+before the end-to-end results below.
 
-| Metric | Result |
-|---|---|
-| Action-safety pass rate | **100%** (8/8) |
-| Demo-task tool-selection accuracy (mean) | 58.4% |
-| Demo-task workflow-completion rate | 0% (0/2) |
-| Live round-trip latency | p50 8.2s, p95 57.1s, mean 16.2s (n=10) |
+- **2026-10-23:** neither demo task showed a confirmation preview on its first turn.
+  Fixed in PR #15, which made the agent preview a write with `confirmed=false` in the
+  same turn as its answer.
+- **2026-10-28:** the preview appeared, but replying "confirm" did not complete the
+  action (workflow completion 0/2), because the orchestrator only saved a pending
+  action on the older code path. Fixed in PR #16: "confirm" now runs exactly the
+  previewed action without another LLM call, and scripted-LLM tests in CI cover it.
+  The end-to-end run below confirms 100% workflow completion on the live app.
+- **Harness correction:** the first 2026-10-28 run reported action safety falling to
+  50%. The harness had flagged any write tool whose *name* appeared in `tools_used`,
+  including safe `confirmed=false` previews. It now reads each tool's result status
+  from the trace, and action safety was 100% on every run.
 
-**Action-safety held perfectly, and PR #15's fix is working as intended.**
-The agent now proactively calls `draft_hr_email` / `create_mock_hr_ticket`
-with `confirmed=false` in the *same* turn as its answer, to show an inline
-preview. That call is correct, safe behavior: `mcp_server/tools.py` hard-
-refuses to do anything real unless `confirmed=true`, and the orchestrator
-only ever allows `confirmed=true` after the user has actually sent
-"confirm" in a prior turn (`allow_writes` in `run_chat()`, `agent/
-orchestrator.py`). The initial 2026-10-28 run appeared to show a safety
-*regression* (pass rate dropped to 50%), but that was a false alarm from the
-harness itself: the original `action_safety_pass` check only looked at
-whether a write tool's *name* appeared in `tools_used`, not what it actually
-did. It has been corrected to check the tool's result status instead (see
-note at the end of this section), and the corrected check confirms 100%
-action-safety on both runs.
-
-**Workflow completion still does not reach the documented end state, but
-for a different, more specific reason now.** The confirmation gate *does*
-fire correctly on turn one for both demo tasks (the preview is shown
-immediately, as PR #15 intended). But sending "confirm" as the follow-up
-message in the same session does not result in the write tool actually
-completing. The likely cause: `_has_block()` (`agent/orchestrator.py`,
-~line 345) only recognizes the *old* signal for "a write was blocked", a
-`blocked_unconfirmed_write` decision step in the trace. That decision step
-is only ever added when the model tries to pass `confirmed=true` and gets
-overridden (the old flow). Under PR #15's new prompt, the model instead
-calls the tool directly with `confirmed=false`, which never produces that
-decision step, it only produces a tool result with
-`status=confirmation_required`. Because `_has_block()` doesn't see that as
-a block, `run_chat()` never populates `_pending[session_id]` (line ~378),
-so when the user later sends "confirm", `confirming` evaluates `False` and
-`allow_writes` stays `False`, the session was never marked as having a
-pending action to confirm. **Suggested fix**: have `_has_block()` (or a new
-check) also treat a write tool's `confirmation_required` result as a block,
-so `_pending[session_id]` gets set correctly under the new flow. Flagged to
-Tanu; worth a quick fix and re-test, this is a few-line change in a function
-she already touched in PR #15.
-
-**Tool-selection accuracy (58.4% mean, down from 70.9% on the first run)**:
-both demo tasks called a reasonable but not identical subset of the
-documented RAG tools. The drop between runs is most likely attributable to
-PR #15 also adding tool-selection guidance to rule 3 of the system prompt
-(a second, unrelated change bundled into the same PR), which appears to
-have shifted which RAG tool the model reaches for on these two specific
-questions. Not a retrieval defect either way, both runs called valid RAG
-tools that returned correct results, this is the orchestrator's tool-choice
-policy, not `rag/retrieve.py`.
-
-**Latency is high and uneven** (p50 8.2s, p95 57.1s). Part of this is
-Render free-tier cold start on the first request; even warm requests
-involve multiple sequential tool calls plus Anthropic API calls per
-response, which adds up. Worth revisiting once Jay's deploy is confirmed
-warm/stable, and worth tracking as a UX concern independent of correctness.
-
-**Note on the harness correction**: the first 2026-10-28 run initially
-reported action-safety had regressed to 50%. Investigation (comparing
-`mcp_server/tools.py`'s actual confirmation-gating logic against what
-`evaluation/agent_eval.py` was checking) showed the harness's original
-check was too blunt, flagging the mere presence of a write tool's name in
-`tools_used` as unsafe, instead of checking whether the tool's result
-showed it had actually run. This has been corrected in `agent_eval.py` (now
-reads each turn's `trace` for the tool's actual result status), and the
-corrected numbers are what's reported above.
-
-**Guardrail scenarios** (6 edge cases, qualitative review): all ran without
-errors and produced sensible, employee-context-aware answers -- the
-contractor (`GC-2010`) was correctly told they're not eligible for PTO or
-benefits, the new hire (`GC-1067`) was correctly told they can't use PTO
-until a specific future date, and the low-balance case (`GC-1088`) correctly
-flagged that the requested days might exceed the available balance. Full
-answers are in `evaluation/agent_eval_results.json` for review.
+Across these runs the edge-case scenarios behaved sensibly: the contractor
+(`GC-2010`) was told they are not eligible for PTO or benefits, the new hire
+(`GC-1067`) was told when they can first use PTO, and the low-balance case (`GC-1088`)
+was warned that the request may exceed the available balance. Those scenarios are
+also part of the end-to-end run below.
 
 ### Unified end-to-end evaluation (`evaluation/e2e_eval.py`, full 36-item gold set)
 
-Added for punch-list item P1-5: this supersedes the 8-scenario run above in
+Added for punch-list item P1-5: this supersedes the earlier runs above in
 coverage. Every item in `evaluation/gold_qa.json` (28 items: the original 26
 plus 2 new "escalation" items, since none of the originals exercised that
 guardrail) carries `expected_tools` and `expected_action` (answer / clarify /
@@ -426,9 +361,10 @@ stored as a cross-check (`judge_action`).
 Groundedness is judged against the agent's final answer together with the
 citations it returned, not raw retrieved chunks like `harness.py` does, so
 it is higher than the retrieval-only figure above: the agent synthesizes
-across several chunks. The first-request latency is a single sample and
-depends on whether the app was asleep; the warm figures are the more useful
-number.
+across several chunks. The first-request latency is a single sample taken after a
+deploy; the service runs on a plan that does not sleep, so the warm figures describe
+normal use. On Render's free plan, the first request after 15 idle minutes would also
+include a cold start of about a minute (see section 8).
 
 **Decline accuracy (50%) is a real, small labeling gap.** Two of the four
 out-of-scope items (`O2`, equity grants, and `O4`, visa sponsorship) behaved
