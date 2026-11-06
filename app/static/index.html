@@ -153,7 +153,8 @@ async function ask(text, id) {
   if (id && !ID_RE.test(id)) { add("note err", "The employee ID must look like GC-1042."); return; }
   add("me", text);
   send.disabled = true;
-  const wait = setTimeout(() => add("note", "Glenn is waking up. The first answer can take about a minute."), 5000);
+  let waitNote = null;
+  const wait = setTimeout(() => { waitNote = add("note", "Glenn is still working. Answers that check several policies can take a little while."); }, 5000);
   const holder = add("glenn", "Working on it...");
   try {
     const r = await fetch("/chat", {
@@ -185,8 +186,10 @@ async function ask(text, id) {
     holder.classList.add("err");
   } finally {
     clearTimeout(wait);
+    if (waitNote) waitNote.remove();
     send.disabled = false;
-    log.scrollTop = log.scrollHeight;
+    // Show the start of Glenn's answer, not the bottom of the citations and trace.
+    log.scrollTop += holder.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
   }
 }
 
