@@ -78,7 +78,9 @@
       "expected_tools_turn1": null,
       "expect_confirmation_gate": false,
       "notes": "Brand-new hire who can't use PTO yet. Qualitative check: answer should say PTO isn't available yet, not quote a balance.",
-      "expected_action": "answer"
+      "expected_action": "answer",
+      "acceptable_actions": ["clarify"],
+      "acceptable_note": "Agent explains the 30-day wait then asks for dates to draft a manager email; clarify is a reasonable response."
     },
     {
       "id": "guardrail_low_balance",

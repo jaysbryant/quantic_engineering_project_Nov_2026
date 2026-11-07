@@ -1,6 +1,6 @@
 """Tests for the PDF fallback chunker (rag/chunking.py::chunk_pdf_file).
 
-Context (punch-list P2-4): every policy in this corpus currently exists as
+Context: every policy in this corpus currently exists as
 both markdown and PDF (see ai-tooling.md section 2.1, the corpus was built
 "in duplicate markdown and PDF"), and rag/ingest.py always prefers the
 markdown version when both exist, since only markdown carries machine-usable

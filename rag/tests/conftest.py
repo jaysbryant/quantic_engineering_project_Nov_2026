@@ -14,7 +14,7 @@ network involved) always run either way.
 In CI (GitHub Actions sets CI=true automatically), there is no such
 restriction, a real network is available, so a failure there is a real
 regression, not an environment limitation. The fixture fails hard (not
-skip) when CI=true, per punch-list item P2-6: RAG tests should not be able
+skip) when CI=true: RAG tests should not be able
 to silently skip retrieval testing in the pipeline that actually gates
 deploys.
 """
