@@ -1,4 +1,4 @@
-"""Decision steps in the trace (P2-1) and history per session (P2-2): real MCP server,
+"""Decision steps in the trace and history per session: real MCP server,
 scripted LLM, no API calls."""
 from __future__ import annotations
 

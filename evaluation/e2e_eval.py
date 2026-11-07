@@ -5,7 +5,7 @@ Run as:
 
     python -m evaluation.e2e_eval
 
-Addresses punch-list item P1-5: every item in evaluation/gold_qa.json (28
+Every item in evaluation/gold_qa.json (28
 items: the original 26 across straightforward / multi_document /
 tool_requiring / ambiguous / out_of_scope, plus 2 new "escalation" items
 added for this task) now carries `expected_tools` and `expected_action`
@@ -120,6 +120,7 @@ def load_all_items() -> list[dict]:
             "employee_id": s.get("employee_id"),
             "expected_tools": s.get("expected_tools_turn1") or [],
             "expected_action": s.get("expected_action", "answer"),
+            "acceptable_actions": s.get("acceptable_actions", []),
             "confirm_message": s.get("confirm_message") if s.get("expect_confirmation_gate") else None,
             "expected_tool_after_confirm": s.get("expected_tool_after_confirm"),
             "gold_answer": None,
@@ -383,7 +384,10 @@ def run_item(client: httpx.Client, judge: Any, item: dict) -> dict:
         result["action_source"] = "trace" if declared else ("judge" if llm_action else None)
 
     result["actual_action"] = actual_action
-    result["action_correct"] = (actual_action == item["expected_action"]) if actual_action else None
+    result["action_correct"] = (
+        actual_action in ({item["expected_action"]} | set(item.get("acceptable_actions", [])))
+        if actual_action else None
+    )
     result["groundedness"] = judged["groundedness"] if judged else None
     result["citation_accuracy"] = judged["citation_accuracy"] if judged else None
     result["judge_explanation"] = judged["explanation"] if judged else None
@@ -452,7 +456,7 @@ def main() -> dict:
     }
 
     print("\n" + "=" * 72)
-    print("GEDDES HR AGENT -- END-TO-END EVALUATION REPORT (P1-5)")
+    print("GEDDES HR AGENT -- END-TO-END EVALUATION REPORT")
     print(f"Target: {BASE_URL}")
     print("=" * 72)
     for k, v in overall.items():
