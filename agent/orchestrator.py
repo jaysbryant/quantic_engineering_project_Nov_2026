@@ -80,7 +80,9 @@ Rules:
 10. DECISION LINE: Start your final answer with exactly one line in this form:
     DECISION: <answer|clarify|decline|escalate> - <short reason>
     Use clarify for rule 6, decline for rule 5, escalate for rule 7, and answer
-    otherwise (including when you show a confirmation preview). The system removes
+    otherwise (including when you show a confirmation preview). Use decline (rule 5)
+    when the policy corpus does not cover the question, even if you add related policy
+    points; if the corpus does answer the question, use answer. The system removes
     this line before the user sees your answer and records it in the trace.
 """
 
