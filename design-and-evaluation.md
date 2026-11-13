@@ -330,12 +330,14 @@ also part of the end-to-end run below.
 
 ### Unified end-to-end evaluation (`evaluation/e2e_eval.py`, 28 gold items plus 8 scenarios (36 items))
 
-This supersedes the earlier runs above in coverage. Every item in `evaluation/gold_qa.json` (28 items: the original 26
-plus 2 new "escalation" items, since none of the originals exercised that
-guardrail) carries `expected_tools` and `expected_action` (answer / clarify /
-decline / escalate / confirm). All 36 items (28 gold + 8 agent scenarios)
-were run against the live deployed agent on 2026-11-04, after Tanu's PR #16
-(confirmation-flow fix and decision trace step). 0 errors across all 36.
+This supersedes the earlier runs above in coverage. Every item in
+`evaluation/gold_qa.json` (28 items: the original 26 plus 2 new "escalation"
+items, since none of the originals exercised that guardrail) carries
+`expected_tools` and `expected_action` (answer / clarify / decline / escalate /
+confirm). All 36 items (28 gold + 8 agent scenarios) were run against the live
+deployed agent on 2026-11-13, after the rule 10 prompt fix (PR #27) and
+Tanu's earlier confirmation-flow and decision-step changes (PR #15, PR #16).
+0 errors across all 36.
 
 The agent's action is read from the `decision` step it writes to the trace
 (100% of items had one), not inferred by a judge. The LLM judge is only used
@@ -349,45 +351,50 @@ stored as a cross-check (`judge_action`).
 | Tool-selection accuracy (mean) | 97.1% |
 | Clarify accuracy | 100% (4/4) |
 | Escalation accuracy | 100% (2/2) |
-| Decline accuracy | 50% (2/4), see note below |
-| Groundedness of final answer | 93.5% |
-| Citation accuracy (judge) | 56.7% (see note below) |
-| Citation doc overlap (objective, vs gold documents) | 71.7% |
-| Latency, first request after deploy | 4.6s (n=1) |
-| Latency, warm | p50 6.9s, p95 11.2s, mean 7.3s (n=35) |
+| Decline accuracy | **100%** (4/4; was 50% before the rule 10 fix) |
+| Groundedness of final answer | 91.5% |
+| Citation accuracy (judge) | 54.8% (see note below) |
+| Citation doc overlap (objective, vs gold documents) | 76.2% |
+| Latency, first request (single sample, warm instance) | 5.0s (n=1) |
+| Latency, warm | p50 5.8s, p95 12.5s, mean 6.8s (n=35) |
 
 Groundedness is judged against the agent's final answer together with the
-citations it returned, not raw retrieved chunks like `harness.py` does, so
-it is higher than the retrieval-only figure above: the agent synthesizes
-across several chunks. The first-request latency is a single sample, so it is not a reliable cold-start figure: it was taken on an already-warm instance, which is why it is lower than the warm median (the first request also carries no conversation history, so it is a shorter prompt) taken after a
-deploy; the service runs on a plan that does not sleep, so the warm figures describe
-normal use. On Render's free plan, the first request after 15 idle minutes would also
+citations it returned, not raw retrieved chunks like `harness.py` does, so it
+is higher than the retrieval-only figure above: the agent synthesizes across
+several chunks.
+
+The first-request latency is one sample, taken on an instance that was
+already warm, so it says little about cold-start behavior. The service runs
+on a paid plan that does not sleep, so the warm figures describe normal use.
+On Render's free plan, the first request after 15 idle minutes would also
 include a cold start of about a minute (see section 8).
 
-**Why judged citation accuracy (56.7%) is lower than citation doc overlap
-(71.7%).** Doc overlap only asks whether the gold documents appear somewhere
+**Why judged citation accuracy (54.8%) is lower than citation doc overlap
+(76.2%).** Doc overlap only asks whether the gold documents appear somewhere
 in the agent's citations, so extra citations cost nothing. The judge also
 scores precision: the agent usually returns 5 to 10 citations, including
 related sections it retrieved but did not use in the answer, and the judge
 marks those down. The gap therefore reflects over-citing, not missing
 sources.
 
-**Decline accuracy (50%) is a real, small labeling gap.** Two of the four
-out-of-scope items (`O2`, equity grants, and `O4`, visa sponsorship) behaved
-correctly in the answer text: they searched, said the policy corpus does not
-cover the topic, and offered related policy points. But the agent labeled its
-own decision `answer` instead of `decline`. Reading the decision step shows that the
-agent's own label is what differs. The user-visible behavior is safe and
-helpful, so this is a prompt refinement (tell the agent to use `decline`
-when the corpus has no answer, even if it adds related context), not a
-safety issue. `O1` and `O3` were labeled `decline` correctly.
+**Decline accuracy rose from 50% to 100% after a one-line prompt fix.** In the
+earlier run, two of the four out-of-scope items (`O2`, equity grants, and
+`O4`, visa sponsorship) behaved correctly in the answer text: they searched,
+said the policy corpus does not cover the topic, and offered related policy
+points. But the agent labeled its own decision `answer` instead of `decline`.
+Rule 10 of the system prompt now says to use `decline` when the corpus does
+not cover the question, even if related policy points are added, and to use
+`answer` when the corpus does answer it. In the re-run all four out-of-scope
+items were labeled `decline`, and no item that should be `answer` changed to
+`decline`.
 
-**Other notes.** `guardrail_new_hire` expected `answer` and the agent chose
-`clarify`: it explained the 30-day wait and then asked for dates to draft a
-manager email. Both are reasonable, so the scenario now lists `clarify` as an
-acceptable action (`acceptable_actions` in `agent_scenarios.json`). Tool-selection below 100% comes from `demo_pto` (0.67) and
+**Other notes.** Tool selection below 100% comes from `demo_pto` (0.67) and
 `demo_remote` (0.75), where the agent called extra read-only tools beyond the
-expected set; none were write tools.
+expected set; none were write tools. `guardrail_new_hire` can reasonably be
+answered or clarified (the agent may explain the 30-day wait and then ask for
+dates to draft a manager email), so the scenario accepts `clarify` as well as
+`answer` (`acceptable_actions` in `agent_scenarios.json`). It was labeled
+`answer` in this run.
 
 ## 8. Deployment
 
